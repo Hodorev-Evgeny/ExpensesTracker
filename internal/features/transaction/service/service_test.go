@@ -69,6 +69,26 @@ type FakeBudgetClient struct {
 	revokeErr error
 }
 
+func (s *FakeBudgetClient) CreateBudget(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error) {
+	return core_domain.Budget{}, nil
+}
+
+func (s *FakeBudgetClient) GetBudget(ctx context.Context, userID int, budgetID string) (core_domain.Budget, error) {
+	return core_domain.Budget{}, nil
+}
+
+func (s *FakeBudgetClient) ListBudgets(ctx context.Context, userID int, categoryID core_domain.Nullable[int64]) ([]core_domain.Budget, error) {
+	return nil, nil
+}
+
+func (s *FakeBudgetClient) UpdateBudget(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error) {
+	return core_domain.Budget{}, nil
+}
+
+func (s *FakeBudgetClient) DeleteBudget(ctx context.Context, budgetID string, userID int) error {
+	return nil
+}
+
 func (s *FakeBudgetClient) ListBudgetStatuses(
 	ctx context.Context,
 	user_id int64,

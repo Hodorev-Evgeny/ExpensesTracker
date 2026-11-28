@@ -25,6 +25,26 @@ type fakeCategoryBudgetClient struct {
 	revokeErr error
 }
 
+func (s *fakeCategoryBudgetClient) CreateBudget(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error) {
+	return core_domain.Budget{}, nil
+}
+
+func (s *fakeCategoryBudgetClient) GetBudget(ctx context.Context, userID int, budgetID string) (core_domain.Budget, error) {
+	return core_domain.Budget{}, nil
+}
+
+func (s *fakeCategoryBudgetClient) ListBudgets(ctx context.Context, userID int, categoryID core_domain.Nullable[int64]) ([]core_domain.Budget, error) {
+	return nil, nil
+}
+
+func (s *fakeCategoryBudgetClient) UpdateBudget(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error) {
+	return core_domain.Budget{}, nil
+}
+
+func (s *fakeCategoryBudgetClient) DeleteBudget(ctx context.Context, budgetID string, userID int) error {
+	return nil
+}
+
 func (s *fakeCategoryBudgetClient) ListBudgetStatuses(ctx context.Context, user_id int64, args grpcclient.OptionalArgsStatus) (*pb.ListBudgetStatusesResponse, error) {
 	// TODO implement me
 	panic("implement me")

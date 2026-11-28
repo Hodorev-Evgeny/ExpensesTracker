@@ -15,6 +15,9 @@ import (
 	redispool "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/repository/redis/pool/goredis"
 	middleware "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/transport/http/middleware"
 	httpserver "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/transport/server"
+	budgetrepository "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/budget/repository/grpc"
+	budgetservice "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/budget/service"
+	budgettransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/budget/transport"
 	categoryrepo "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/category/repository"
 	categoryservice "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/category/service"
 	categorytransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/category/transport/http"
@@ -143,6 +146,11 @@ func main() {
 	healthTransport := healthtransport.NewHealthTransport(healthRepository)
 	healthRouters := healthTransport.Router()
 
+	budgetRepository := budgetrepository.NewBudgetRepository(budgetClient)
+	budgetService := budgetservice.NewBudgetService(budgetRepository)
+	budgetTransport := budgettransport.NewBudgetTransport(budgetService)
+	budgetRouters := budgetTransport.Router()
+
 	apiVersionRouter := httpserver.NewAPIVersionRouter(httpserver.ApiVersion1)
 	apiVersionRouter.RegisterAPIRoutes(userRouters...)
 	apiVersionRouter.RegisterAPIRoutes(categoryRouters...)
@@ -150,6 +158,7 @@ func main() {
 	apiVersionRouter.RegisterAPIRoutes(limitRouters...)
 	apiVersionRouter.RegisterAPIRoutes(staticRouters...)
 	apiVersionRouter.RegisterAPIRoutes(healthRouters...)
+	apiVersionRouter.RegisterAPIRoutes(budgetRouters...)
 
 	httpServer := httpserver.NewServer(
 		serverConfig,
