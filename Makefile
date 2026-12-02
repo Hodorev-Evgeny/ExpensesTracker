@@ -126,7 +126,9 @@ swagger-generate:
 	--parseDependency
 
 test-integration:
-	@go test -tags=integration -run '^TestIntegration' -v ./...
+	@export LOGGER_FOLDER=${PROJECT_ROOT}/out/logs && \
+    export POSTGRES_HOST=localhost && \
+	go test -tags=integration -run '^TestIntegration' -v ./...
 
 mock-generate:
 	mockery --config .mockery.yml
