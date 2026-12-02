@@ -380,6 +380,88 @@ export function renderUsers() {
   renderProfile();
 }
 
+export function renderBudgetStats(stats) {
+  const root = $("#budgetStats");
+  if (!root) return;
+
+  root.innerHTML = "";
+
+  const status = stats.statistics_status;
+
+  if ((status && status.toLowerCase() !== "ok") ||
+      !stats.static_budget) {
+    root.innerHTML = `
+      <p class="badge badge-warning">
+        Статистика бюджетов недоступна
+      </p>
+      <p>${escapeHtml(stats.message || status || "")}</p>
+    `;
+    return;
+  }
+
+  const budgets = stats.static_budget.statuses ?? [];
+
+  if (!budgets.length) {
+    root.innerHTML = `
+      <p class="empty-state">Бюджеты не найдены.</p>
+    `;
+    return;
+  }
+
+  const money = (value) => {
+    if (value == null) return "—";
+
+    return escapeHtml(
+        `${value.amount_minor ?? 0} ${value.currency ?? ""}`
+    );
+  };
+
+  const date = (value) => {
+    if (value?.seconds != null) {
+      return formatDate(Number(value.seconds) * 1000);
+    }
+
+    return formatDate(value);
+  };
+
+  budgets.forEach((budget) => {
+    const row = document.createElement("article");
+    row.className = "card";
+
+    const exceeded = budget.exceeded ?? false;
+
+    row.innerHTML = `
+      <h3>
+        ${escapeHtml(getCategoryName(budget.category_id))}
+      </h3>
+
+      <p>
+        Период:
+        ${escapeHtml(date(budget.window?.start))}
+        —
+        ${escapeHtml(date(budget.window?.end))}
+      </p>
+
+      <p>Потрачено: ${money(budget.spent)}</p>
+      <p>Осталось: ${money(budget.remaining)}</p>
+
+      <p>
+        Использовано: ${escapeHtml(budget.used_percent ?? 0)}%
+      </p>
+
+      <span class="badge ${exceeded
+        ? "badge-expense"
+        : "badge-positive"}">
+        ${exceeded
+        ? "Лимит превышен"
+        : "Лимит не превышен"}
+      </span>
+    `;
+
+    root.append(row);
+  });
+}
+
 export function renderStats() {
   const stats = state.stats || {};
 
@@ -391,6 +473,7 @@ export function renderStats() {
   $("#statAvgIncome").textContent = formatMoney(stats.avg_income);
   $("#statCostCategory").textContent = stats.cost_category || "—";
   $("#statMaxExpense").textContent = formatMoney(stats.max_expenditure);
+  renderBudgetStats(stats);
 
   const shareList = $("#categoryShareList");
   if (!shareList) return;
