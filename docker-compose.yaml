@@ -1,3 +1,6 @@
+include:
+  - path: git@github.com:diekinari/budget.git#main:deployments/docker-compose.yml
+
 services:
   tracker-app:
     env_file:
@@ -5,6 +8,8 @@ services:
     build:
       context: .
       dockerfile: cmd/trackerapp/Dockerfile
+      ssh:
+        - default
     container_name: "main-app"
     ports:
       - "8080:8080"
@@ -12,6 +17,8 @@ services:
       redis-db:
         condition: service_started
       data-base:
+        condition: service_healthy
+      budget:
         condition: service_healthy
 
   data-base:
@@ -45,7 +52,7 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
 
-  migrate:
+  tracker-migrate:
     image: migrate/migrate:v4.19.1
     container_name: migrate-container
     volumes:

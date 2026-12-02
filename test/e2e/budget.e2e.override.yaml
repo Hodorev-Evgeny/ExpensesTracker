@@ -1,0 +1,13 @@
+services:
+  postgres:
+    ports: !reset []
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+  budget:
+    ports: !override
+      - '127.0.0.1:19091:9091'
+  migrate:
+    build:
+      args:
+        GOOSE_VERSION: ${GOOSE_VERSION:?Set the Goose version used by Budget}
