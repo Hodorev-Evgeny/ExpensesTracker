@@ -66,7 +66,7 @@ func run(ctx context.Context, logger *corelogger.Logger) error {
 			t.date,
 			t.category_id,
 			t.user_id,
-			t.comments
+			COALESCE(t.comments, '')
 		FROM trackerapp.outbox o
 		JOIN trackerapp.transactions t
 			ON t.id = o.transaction_id
