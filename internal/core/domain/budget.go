@@ -1,8 +1,10 @@
 package core_domain
 
 import (
+	"fmt"
 	"time"
 
+	core_errors "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/errors"
 	pb "github.com/diekinari/budget/api/budgetpb/budget/v1"
 )
 
@@ -30,10 +32,10 @@ type (
 
 func (b *Budget) ApplyPatch(patch UpdateBudget) error {
 	tmp := *b
-	if patch.Limit.Set {
+	if patch.Limit.Set && patch.Limit.Value != nil {
 		tmp.Limit.AmountMinor = *patch.Limit.Value
 	}
-	if patch.TimeZone.Set {
+	if patch.TimeZone.Set && patch.TimeZone.Value != nil {
 		tmp.TimeZone = *patch.TimeZone.Value
 	}
 
@@ -61,6 +63,22 @@ func NewUpdateBudget(limit Nullable[int64], timeZone Nullable[string]) UpdateBud
 		Limit:    limit,
 		TimeZone: timeZone,
 	}
+}
+
+func (u UpdateBudget) Validate() error {
+	if !u.Limit.Set && !u.TimeZone.Set {
+		return fmt.Errorf("%w: empty budget patch", core_errors.ErrBadRequest)
+	}
+
+	if u.Limit.Set && u.Limit.Value == nil {
+		return fmt.Errorf("%w: limit cannot be null", core_errors.ErrBadRequest)
+	}
+
+	if u.TimeZone.Set && u.TimeZone.Value == nil {
+		return fmt.Errorf("%w: timezone cannot be null", core_errors.ErrBadRequest)
+	}
+
+	return nil
 }
 
 func ProtoToDomain(req *pb.Budget) Budget {

@@ -28,7 +28,7 @@ type BudgetRepository interface {
 		ctx context.Context,
 		userID int,
 		budgetID string,
-		budget core_domain.Budget,
+		budget core_domain.UpdateBudget,
 	) (core_domain.Budget, error)
 
 	DeleteBudget(

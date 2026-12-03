@@ -3,7 +3,7 @@ module github.com/Hodorev-Evgeny/ExpensesTracker
 go 1.26.0
 
 require (
-	github.com/diekinari/budget/api/budgetpb v0.1.0
+	github.com/diekinari/budget/api/budgetpb v0.2.0
 	github.com/go-openapi/testify/v2 v2.4.2
 	github.com/go-playground/validator v9.31.0+incompatible
 	github.com/google/uuid v1.6.0

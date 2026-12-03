@@ -37,7 +37,7 @@ func (s *fakeCategoryBudgetClient) ListBudgets(ctx context.Context, userID int, 
 	return nil, nil
 }
 
-func (s *fakeCategoryBudgetClient) UpdateBudget(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error) {
+func (s *fakeCategoryBudgetClient) UpdateBudget(ctx context.Context, userID int, budgetID string, limit core_domain.Nullable[int64], timezone core_domain.Nullable[string]) (core_domain.Budget, error) {
 	return core_domain.Budget{}, nil
 }
 

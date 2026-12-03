@@ -21,12 +21,14 @@ func toMinor(sum int) (int64, error) {
 	return amount * 100, nil
 }
 
-func getPeriod(p int) pb.Period {
+func getPeriod(p int) (pb.Period, error) {
 	switch p {
 	case 1:
-		return pb.Period_PERIOD_MONTH
+		return pb.Period_PERIOD_MONTH, nil
+	case 2:
+		return pb.Period_PERIOD_WEEK, nil
 	default:
-		return pb.Period_PERIOD_UNSPECIFIED
+		return pb.Period_PERIOD_UNSPECIFIED, fmt.Errorf("invalid period: %d: %w", p, core_errors.ErrBadRequest)
 
 	}
 }
@@ -48,6 +50,11 @@ func MappingError(err error) error {
 		return fmt.Errorf("%w : %s", core_errors.ErrConflict, st.Message())
 	case codes.FailedPrecondition:
 		return fmt.Errorf("%w : %s", core_errors.ErrBadRequest, st.Message())
+	case codes.Unavailable:
+		return fmt.Errorf("%w : %s", core_errors.ErrHealthCheck, st.Message())
+	case codes.DeadlineExceeded:
+		return fmt.Errorf("%w : %s", core_errors.ErrTimeout, st.Message())
 	}
+
 	return err
 }

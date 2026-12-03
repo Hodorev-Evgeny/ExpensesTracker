@@ -32,7 +32,10 @@ type BudgetService interface {
 
 	UpdateBudget(
 		ctx context.Context,
-		budget core_domain.Budget,
+		userID int,
+		budgetID string,
+		limit core_domain.Nullable[int64],
+		timezone core_domain.Nullable[string],
 	) (core_domain.Budget, error)
 
 	DeleteBudget(
@@ -82,10 +85,15 @@ func (c *BudgetClient) CreateBudget(
 	ctx, cancel := context.WithTimeout(ctx, c.conf.Timeout)
 	defer cancel()
 
+	period, err := getPeriod(budget.Period)
+	if err != nil {
+		return core_domain.Budget{}, err
+	}
+
 	ans, err := c.client.CreateBudget(ctx, &pb.CreateBudgetRequest{
 		UserId:     budget.UserID,
 		CategoryId: budget.CategoryID,
-		Period:     getPeriod(budget.Period),
+		Period:     period,
 		Limit: &pb.Money{
 			AmountMinor: budget.Limit.AmountMinor,
 			Currency:    budget.Limit.Currency,
@@ -132,10 +140,9 @@ func (c *BudgetClient) ListBudgets(
 	if categoryID.Set {
 		req.CategoryId = categoryID.Value
 	}
+	req.UserId = int64(userID)
 
-	list, err := c.client.ListBudgets(ctx, &pb.ListBudgetsRequest{
-		UserId: int64(userID),
-	})
+	list, err := c.client.ListBudgets(ctx, req)
 	if err != nil {
 		return nil, MappingError(err)
 	}
@@ -146,20 +153,29 @@ func (c *BudgetClient) ListBudgets(
 
 func (c *BudgetClient) UpdateBudget(
 	ctx context.Context,
-	budget core_domain.Budget,
+	userID int,
+	budgetID string,
+	limit core_domain.Nullable[int64],
+	timezone core_domain.Nullable[string],
 ) (core_domain.Budget, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.conf.Timeout)
 	defer cancel()
 
-	updated, err := c.client.UpdateBudget(ctx, &pb.UpdateBudgetRequest{
-		UserId:   budget.UserID,
-		BudgetId: budget.Id,
-		Limit: &pb.Money{
-			AmountMinor: budget.Limit.AmountMinor,
-			Currency:    budget.Limit.Currency,
-		},
-		Timezone: &budget.TimeZone,
-	})
+	req := &pb.UpdateBudgetRequest{
+		UserId:   int64(userID),
+		BudgetId: budgetID,
+	}
+	if limit.Set {
+		req.Limit = &pb.Money{
+			AmountMinor: *limit.Value,
+			Currency:    "RUB",
+		}
+	}
+	if timezone.Set {
+		req.Timezone = timezone.Value
+	}
+
+	updated, err := c.client.UpdateBudget(ctx, req)
 	if err != nil {
 		return core_domain.Budget{}, MappingError(err)
 	}

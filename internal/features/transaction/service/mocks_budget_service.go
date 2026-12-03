@@ -580,8 +580,8 @@ func (_c *MockBudgetService_RevokeSpending_Call) RunAndReturn(run func(ctx conte
 }
 
 // UpdateBudget provides a mock function for the type MockBudgetService
-func (_mock *MockBudgetService) UpdateBudget(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error) {
-	ret := _mock.Called(ctx, budget)
+func (_mock *MockBudgetService) UpdateBudget(ctx context.Context, userID int, budgetID string, limit core_domain.Nullable[int64], timezone core_domain.Nullable[string]) (core_domain.Budget, error) {
+	ret := _mock.Called(ctx, userID, budgetID, limit, timezone)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateBudget")
@@ -589,16 +589,16 @@ func (_mock *MockBudgetService) UpdateBudget(ctx context.Context, budget core_do
 
 	var r0 core_domain.Budget
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, core_domain.Budget) (core_domain.Budget, error)); ok {
-		return returnFunc(ctx, budget)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, string, core_domain.Nullable[int64], core_domain.Nullable[string]) (core_domain.Budget, error)); ok {
+		return returnFunc(ctx, userID, budgetID, limit, timezone)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, core_domain.Budget) core_domain.Budget); ok {
-		r0 = returnFunc(ctx, budget)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, string, core_domain.Nullable[int64], core_domain.Nullable[string]) core_domain.Budget); ok {
+		r0 = returnFunc(ctx, userID, budgetID, limit, timezone)
 	} else {
 		r0 = ret.Get(0).(core_domain.Budget)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, core_domain.Budget) error); ok {
-		r1 = returnFunc(ctx, budget)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int, string, core_domain.Nullable[int64], core_domain.Nullable[string]) error); ok {
+		r1 = returnFunc(ctx, userID, budgetID, limit, timezone)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -612,35 +612,53 @@ type MockBudgetService_UpdateBudget_Call struct {
 
 // UpdateBudget is a helper method to define mock.On call
 //   - ctx context.Context
-//   - budget core_domain.Budget
-func (_e *MockBudgetService_Expecter) UpdateBudget(ctx any, budget any) *MockBudgetService_UpdateBudget_Call {
-	return &MockBudgetService_UpdateBudget_Call{Call: _e.mock.On("UpdateBudget", ctx, budget)}
+//   - userID int
+//   - budgetID string
+//   - limit core_domain.Nullable[int64]
+//   - timezone core_domain.Nullable[string]
+func (_e *MockBudgetService_Expecter) UpdateBudget(ctx any, userID any, budgetID any, limit any, timezone any) *MockBudgetService_UpdateBudget_Call {
+	return &MockBudgetService_UpdateBudget_Call{Call: _e.mock.On("UpdateBudget", ctx, userID, budgetID, limit, timezone)}
 }
 
-func (_c *MockBudgetService_UpdateBudget_Call) Run(run func(ctx context.Context, budget core_domain.Budget)) *MockBudgetService_UpdateBudget_Call {
+func (_c *MockBudgetService_UpdateBudget_Call) Run(run func(ctx context.Context, userID int, budgetID string, limit core_domain.Nullable[int64], timezone core_domain.Nullable[string])) *MockBudgetService_UpdateBudget_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 core_domain.Budget
+		var arg1 int
 		if args[1] != nil {
-			arg1 = args[1].(core_domain.Budget)
+			arg1 = args[1].(int)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 core_domain.Nullable[int64]
+		if args[3] != nil {
+			arg3 = args[3].(core_domain.Nullable[int64])
+		}
+		var arg4 core_domain.Nullable[string]
+		if args[4] != nil {
+			arg4 = args[4].(core_domain.Nullable[string])
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
+			arg3,
+			arg4,
 		)
 	})
 	return _c
 }
 
-func (_c *MockBudgetService_UpdateBudget_Call) Return(budget1 core_domain.Budget, err error) *MockBudgetService_UpdateBudget_Call {
-	_c.Call.Return(budget1, err)
+func (_c *MockBudgetService_UpdateBudget_Call) Return(budget core_domain.Budget, err error) *MockBudgetService_UpdateBudget_Call {
+	_c.Call.Return(budget, err)
 	return _c
 }
 
-func (_c *MockBudgetService_UpdateBudget_Call) RunAndReturn(run func(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error)) *MockBudgetService_UpdateBudget_Call {
+func (_c *MockBudgetService_UpdateBudget_Call) RunAndReturn(run func(ctx context.Context, userID int, budgetID string, limit core_domain.Nullable[int64], timezone core_domain.Nullable[string]) (core_domain.Budget, error)) *MockBudgetService_UpdateBudget_Call {
 	_c.Call.Return(run)
 	return _c
 }
