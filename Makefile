@@ -1,5 +1,6 @@
 -include .env
 export
+GOOSE_VERSION        := v3.24.1
 
 export PROJECT_ROOT=$(shell pwd)
 
@@ -84,7 +85,8 @@ app-run:
 	go run ${PROJECT_ROOT}/cmd/trackerapp/main.go
 
 tracker-deploy-run:
-	@docker compose up -d --build tracker-app
+	@docker compose build --build-arg GOOSE_VERSION=$(GOOSE_VERSION)
+	@docker compose up -d tracker-app
 
 tracker-deploy-stop:
 	@docker compose down tracker-app
@@ -139,3 +141,14 @@ send-transaction:
      	export POSTGRES_HOST=localhost && \
      	go mod tidy && \
      	go run ${PROJECT_ROOT}/cmd/backfill/main.go
+
+docker-config:
+	docker compose config --services
+
+.PHONY: test-e2e
+
+test-e2e:
+	@set -e; \
+	trap 'docker compose --env-file .env -f test/e2e/docker-compose.e2e.yaml down -v --remove-orphans' EXIT; \
+	docker compose --env-file .env -f test/e2e/docker-compose.e2e.yaml up -d --build --wait tracker-app; \
+	E2E_RUN=1 go test -tags=e2e -count=1 -v ./test/e2e/...
