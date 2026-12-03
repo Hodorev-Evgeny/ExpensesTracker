@@ -11,4 +11,5 @@ var (
 	ErrValidation   = errors.New("validation error")
 	ErrHealthCheck  = errors.New("health check failed")
 	ErrConflict     = errors.New("already exists")
+	ErrTimeout      = errors.New("timeout")
 )

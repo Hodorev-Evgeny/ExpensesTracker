@@ -20,6 +20,26 @@ import (
 
 type noopBudgetClient struct{}
 
+func (c noopBudgetClient) CreateBudget(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error) {
+	return core_domain.Budget{}, nil
+}
+
+func (c noopBudgetClient) GetBudget(ctx context.Context, userID int, budgetID string) (core_domain.Budget, error) {
+	return core_domain.Budget{}, nil
+}
+
+func (c noopBudgetClient) ListBudgets(ctx context.Context, userID int, categoryID core_domain.Nullable[int64]) ([]core_domain.Budget, error) {
+	return nil, nil
+}
+
+func (c noopBudgetClient) UpdateBudget(ctx context.Context, userID int, budgetID string, limit core_domain.Nullable[int64], timezone core_domain.Nullable[string]) (core_domain.Budget, error) {
+	return core_domain.Budget{}, nil
+}
+
+func (c noopBudgetClient) DeleteBudget(ctx context.Context, budgetID string, userID int) error {
+	return nil
+}
+
 func (c noopBudgetClient) ListBudgetStatuses(
 	ctx context.Context,
 	user_id int64,

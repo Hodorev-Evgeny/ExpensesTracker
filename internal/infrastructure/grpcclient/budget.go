@@ -3,7 +3,6 @@ package grpcclient
 import (
 	"context"
 	"fmt"
-	"math"
 	"time"
 
 	core_domain "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/domain"
@@ -14,6 +13,37 @@ import (
 )
 
 type BudgetService interface {
+	CreateBudget(
+		ctx context.Context,
+		budget core_domain.Budget,
+	) (core_domain.Budget, error)
+
+	GetBudget(
+		ctx context.Context,
+		userID int,
+		budgetID string,
+	) (core_domain.Budget, error)
+
+	ListBudgets(
+		ctx context.Context,
+		userID int,
+		categoryID core_domain.Nullable[int64],
+	) ([]core_domain.Budget, error)
+
+	UpdateBudget(
+		ctx context.Context,
+		userID int,
+		budgetID string,
+		limit core_domain.Nullable[int64],
+		timezone core_domain.Nullable[string],
+	) (core_domain.Budget, error)
+
+	DeleteBudget(
+		ctx context.Context,
+		budgetID string,
+		userID int,
+	) error
+
 	ApplySpending(
 		ctx context.Context,
 		transaction core_domain.Transaction,
@@ -48,6 +78,130 @@ func newBudgetClient(
 	}
 }
 
+func (c *BudgetClient) CreateBudget(
+	ctx context.Context,
+	budget core_domain.Budget,
+) (core_domain.Budget, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.conf.Timeout)
+	defer cancel()
+
+	period, err := getPeriod(budget.Period)
+	if err != nil {
+		return core_domain.Budget{}, err
+	}
+
+	ans, err := c.client.CreateBudget(ctx, &pb.CreateBudgetRequest{
+		UserId:     budget.UserID,
+		CategoryId: budget.CategoryID,
+		Period:     period,
+		Limit: &pb.Money{
+			AmountMinor: budget.Limit.AmountMinor,
+			Currency:    budget.Limit.Currency,
+		},
+		Timezone: budget.TimeZone,
+	})
+	if err != nil {
+		return core_domain.Budget{}, MappingError(err)
+	}
+
+	domain := core_domain.ProtoToDomain(ans.Budget)
+	return domain, nil
+}
+
+func (c *BudgetClient) GetBudget(
+	ctx context.Context,
+	userID int,
+	budgetID string,
+) (core_domain.Budget, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.conf.Timeout)
+	defer cancel()
+
+	ans, err := c.client.GetBudget(ctx, &pb.GetBudgetRequest{
+		UserId:   int64(userID),
+		BudgetId: budgetID,
+	})
+	if err != nil {
+		return core_domain.Budget{}, MappingError(err)
+	}
+	return core_domain.ProtoToDomain(ans.Budget), nil
+}
+
+func (c *BudgetClient) ListBudgets(
+	ctx context.Context,
+	userID int,
+	categoryID core_domain.Nullable[int64],
+) ([]core_domain.Budget, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.conf.Timeout)
+	defer cancel()
+
+	req := &pb.ListBudgetsRequest{
+		UserId: int64(userID),
+	}
+	if categoryID.Set {
+		req.CategoryId = categoryID.Value
+	}
+	req.UserId = int64(userID)
+
+	list, err := c.client.ListBudgets(ctx, req)
+	if err != nil {
+		return nil, MappingError(err)
+	}
+
+	domainList := core_domain.ProtoListToDomain(list)
+	return domainList, nil
+}
+
+func (c *BudgetClient) UpdateBudget(
+	ctx context.Context,
+	userID int,
+	budgetID string,
+	limit core_domain.Nullable[int64],
+	timezone core_domain.Nullable[string],
+) (core_domain.Budget, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.conf.Timeout)
+	defer cancel()
+
+	req := &pb.UpdateBudgetRequest{
+		UserId:   int64(userID),
+		BudgetId: budgetID,
+	}
+	if limit.Set {
+		req.Limit = &pb.Money{
+			AmountMinor: *limit.Value,
+			Currency:    "RUB",
+		}
+	}
+	if timezone.Set {
+		req.Timezone = timezone.Value
+	}
+
+	updated, err := c.client.UpdateBudget(ctx, req)
+	if err != nil {
+		return core_domain.Budget{}, MappingError(err)
+	}
+
+	return core_domain.ProtoToDomain(updated.Budget), nil
+}
+
+func (c *BudgetClient) DeleteBudget(
+	ctx context.Context,
+	budgetID string,
+	userID int,
+) error {
+	ctx, cancel := context.WithTimeout(ctx, c.conf.Timeout)
+	defer cancel()
+
+	_, err := c.client.DeleteBudget(ctx, &pb.DeleteBudgetRequest{
+		UserId:   int64(userID),
+		BudgetId: budgetID,
+	})
+	if err != nil {
+		return MappingError(err)
+	}
+
+	return nil
+}
+
 func (c *BudgetClient) ApplySpending(
 	ctx context.Context,
 	transaction core_domain.Transaction,
@@ -57,7 +211,7 @@ func (c *BudgetClient) ApplySpending(
 
 	amount, err := toMinor(transaction.Sum)
 	if err != nil {
-		return nil, fmt.Errorf("could not convert transaction amount: %w", err)
+		return nil, fmt.Errorf("could not convert transaction amount: %w", MappingError(err))
 	}
 
 	ans, err := c.client.ApplySpending(ctx, &pb.ApplySpendingRequest{
@@ -71,7 +225,7 @@ func (c *BudgetClient) ApplySpending(
 		OccurredAt: timestamppb.New(transaction.Date),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("could not apply spending request: %w", err)
+		return nil, fmt.Errorf("could not apply spending request: %w", MappingError(err))
 	}
 
 	return ans, nil
@@ -89,7 +243,7 @@ func (c *BudgetClient) RevokeSpending(
 		UserId:        int64(transaction.UserID),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("could not revoke spending transaction: %w", err)
+		return nil, fmt.Errorf("could not revoke spending transaction: %w", MappingError(err))
 	}
 
 	return ans, nil
@@ -132,15 +286,4 @@ func NewClientBudget(conf BudgetConfig) (*BudgetClient, error) {
 		return nil, err
 	}
 	return newBudgetClient(conn, conf), nil
-}
-
-func toMinor(sum int) (int64, error) {
-	amount := int64(sum)
-
-	if amount > math.MaxInt64/100 ||
-		amount < math.MinInt64/100 {
-		return 0, fmt.Errorf("amount overflow: %d", amount)
-	}
-
-	return amount * 100, nil
 }
