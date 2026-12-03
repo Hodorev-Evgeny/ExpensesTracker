@@ -126,10 +126,23 @@ swagger-generate:
 	--parseDependency
 
 test-integration:
-	@go test -tags=integration -run '^TestIntegration' -v ./...
+	@export LOGGER_FOLDER=${PROJECT_ROOT}/out/logs && \
+    export POSTGRES_HOST=localhost && \
+	go test -tags=integration -run '^TestIntegration' -v ./...
+
+test-crossservice:
+	go test -tags=crossservice -v -count=1 ./...
 
 mock-generate:
+	@export LOGGER_FOLDER=${PROJECT_ROOT}/out/logs && \
+    export POSTGRES_HOST=localhost && \
 	mockery --config .mockery.yml
 
 lint:
 	@golangci-lint config verify && golangci-lint run
+
+send-transaction:
+	@export LOGGER_FOLDER=${PROJECT_ROOT}/out/logs && \
+     	export POSTGRES_HOST=localhost && \
+     	go mod tidy && \
+     	go run ${PROJECT_ROOT}/cmd/backfill/main.go
