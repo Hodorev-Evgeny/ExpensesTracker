@@ -32,7 +32,7 @@ func (c noopBudgetClient) ListBudgets(ctx context.Context, userID int, categoryI
 	return nil, nil
 }
 
-func (c noopBudgetClient) UpdateBudget(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error) {
+func (c noopBudgetClient) UpdateBudget(ctx context.Context, userID int, budgetID string, limit core_domain.Nullable[int64], timezone core_domain.Nullable[string]) (core_domain.Budget, error) {
 	return core_domain.Budget{}, nil
 }
 

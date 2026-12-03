@@ -25,7 +25,7 @@ func (h *BudgetTransport) ListBudgets(w http.ResponseWriter, r *http.Request) {
 	}
 	var categoryID int64
 	if val != nil {
-		categoryID = int64(categoryID)
+		categoryID = int64(*val)
 	}
 
 	filter := core_domain.Nullable[int64]{Value: &categoryID, Set: val != nil}

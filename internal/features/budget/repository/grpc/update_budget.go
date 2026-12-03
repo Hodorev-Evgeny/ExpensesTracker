@@ -11,9 +11,9 @@ func (r *BudgetRepository) UpdateBudget(
 	ctx context.Context,
 	userID int,
 	budgetID string,
-	budget core_domain.Budget,
+	budget core_domain.UpdateBudget,
 ) (core_domain.Budget, error) {
-	ans, err := r.client.UpdateBudget(ctx, budget)
+	ans, err := r.client.UpdateBudget(ctx, userID, budgetID, budget.Limit, budget.TimeZone)
 	if err != nil {
 		return core_domain.Budget{}, fmt.Errorf("error updating budget: %w", err)
 	}
