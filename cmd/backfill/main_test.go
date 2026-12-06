@@ -26,7 +26,7 @@ func TestIntegrationBackfillNullableComments(t *testing.T) {
 	defer logger.Close()
 
 	pool := pgpool.CreatePoolMust(ctx, ExpensesTracker.MustPostgresConfig())
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
 	var userID, categoryID int
 
@@ -43,8 +43,87 @@ func TestIntegrationBackfillNullableComments(t *testing.T) {
 	}
 
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(),
-			`DELETE FROM trackerapp.users WHERE id = $1`, userID)
+		cleanupCtx, cancel := context.WithTimeout(
+			context.Background(),
+			10*time.Second,
+		)
+		defer cancel()
+
+		_, err := pool.Exec(
+			cleanupCtx,
+			`DELETE FROM trackerapp.users WHERE id = $1`,
+			userID,
+		)
+		if err != nil {
+			t.Errorf("failed to delete test user: %v", err)
+		}
+	})
+
+	budgetClient, err := grpcclient.NewClientBudget(
+		grpcclient.MustGetBudgetConfig(),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		cleanupCtx, cancel := context.WithTimeout(
+			context.Background(),
+			15*time.Second,
+		)
+		defer cancel()
+
+		rows, err := pool.Query(
+			cleanupCtx,
+			`SELECT id
+         FROM trackerapp.transactions
+         WHERE user_id = $1
+           AND type_transaction = 'Expenditure'`,
+			userID,
+		)
+		if err != nil {
+			t.Errorf("failed to get test transactions: %v", err)
+			return
+		}
+
+		var transactionIDs []int
+
+		for rows.Next() {
+			var id int
+
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				t.Errorf("failed to scan transaction: %v", err)
+				return
+			}
+
+			transactionIDs = append(transactionIDs, id)
+		}
+
+		rows.Close()
+
+		if err := rows.Err(); err != nil {
+			t.Errorf("failed to read transactions: %v", err)
+			return
+		}
+
+		for _, id := range transactionIDs {
+			_, err := budgetClient.RevokeSpending(
+				cleanupCtx,
+				core_domain.DeletedTransaction{
+					ID:     id,
+					UserID: userID,
+				},
+			)
+
+			if err != nil {
+				t.Errorf(
+					"failed to revoke transaction %d: %v",
+					id,
+					err,
+				)
+			}
+		}
 	})
 
 	err = pool.QueryRow(ctx, `
