@@ -388,8 +388,10 @@ export function renderBudgetStats(stats) {
 
   const status = stats.statistics_status;
 
-  if ((status && status.toLowerCase() !== "ok") ||
-      !stats.static_budget) {
+  if (
+      (status && status.toLowerCase() !== "ok") ||
+      !stats.static_budget
+  ) {
     root.innerHTML = `
       <p class="badge badge-warning">
         Статистика бюджетов недоступна
@@ -411,50 +413,76 @@ export function renderBudgetStats(stats) {
   const money = (value) => {
     if (value == null) return "—";
 
-    return escapeHtml(
-        `${value.amount_minor ?? 0} ${value.currency ?? ""}`
-    );
+    const currency = value.currency;
+
+    if (!currency) return "—";
+
+    const formatter = new Intl.NumberFormat("ru-RU", {
+      style: "currency",
+      currency,
+      currencyDisplay: "code",
+    });
+
+    const digits =
+        formatter.resolvedOptions().maximumFractionDigits;
+
+    const amount =
+        Number(value.amount_minor ?? 0) / 10 ** digits;
+
+    return escapeHtml(formatter.format(amount));
   };
 
   const date = (value) => {
-    if (value?.seconds != null) {
-      return formatDate(Number(value.seconds) * 1000);
+    if (value == null) return "—";
+
+    if (typeof value === "object") {
+      const milliseconds =
+          Number(value.seconds ?? 0) * 1000 +
+          Number(value.nanos ?? 0) / 1e6;
+
+      return formatDate(new Date(milliseconds));
     }
 
     return formatDate(value);
   };
 
-  budgets.forEach((budget) => {
+  budgets.forEach((budgetStatus) => {
     const row = document.createElement("article");
     row.className = "card";
 
-    const exceeded = budget.exceeded ?? false;
+    const exceeded = budgetStatus.exceeded ?? false;
 
     row.innerHTML = `
       <h3>
-        ${escapeHtml(getCategoryName(budget.category_id))}
+        ${escapeHtml(
+        getCategoryName(budgetStatus.budget?.category_id)
+    )}
       </h3>
 
       <p>
         Период:
-        ${escapeHtml(date(budget.window?.start))}
+        ${escapeHtml(date(budgetStatus.period_start))}
         —
-        ${escapeHtml(date(budget.window?.end))}
+        ${escapeHtml(date(budgetStatus.period_end))}
       </p>
 
-      <p>Потрачено: ${money(budget.spent)}</p>
-      <p>Осталось: ${money(budget.remaining)}</p>
+      <p>Потрачено: ${money(budgetStatus.spent)}</p>
+      <p>Осталось: ${money(budgetStatus.remaining)}</p>
 
       <p>
-        Использовано: ${escapeHtml(budget.used_percent ?? 0)}%
+        Использовано: ${escapeHtml(
+        budgetStatus.used_percent ?? 0
+    )}%
       </p>
 
-      <span class="badge ${exceeded
-        ? "badge-expense"
-        : "badge-positive"}">
-        ${exceeded
-        ? "Лимит превышен"
-        : "Лимит не превышен"}
+      <span class="badge ${
+        exceeded ? "badge-expense" : "badge-positive"
+    }">
+        ${
+        exceeded
+            ? "Лимит превышен"
+            : "Лимит не превышен"
+    }
       </span>
     `;
 
