@@ -3,9 +3,11 @@ package budgettransport
 import (
 	"context"
 	"net/http"
+	"time"
 
 	core_domain "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/domain"
 	httpserver "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/transport/server"
+	pb "github.com/diekinari/budget/api/budgetpb/budget/v1"
 )
 
 type BudgetService interface {
@@ -38,6 +40,13 @@ type BudgetService interface {
 		userID int,
 		budgetID string,
 	) error
+
+	GetBudgetStatus(
+		ctx context.Context,
+		userID int,
+		budgetID string,
+		at core_domain.Nullable[time.Time],
+	) (*pb.GetBudgetStatusResponse, error)
 }
 
 type BudgetTransport struct {
@@ -70,6 +79,11 @@ func (h BudgetTransport) Router() []httpserver.Route {
 			Method:  http.MethodDelete,
 			Path:    "/budget/{id}",
 			Handler: h.DeleteBudget,
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/budget/status",
+			Handler: h.GetBudgetStatus,
 		},
 	}
 }

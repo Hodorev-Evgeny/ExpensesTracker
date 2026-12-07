@@ -25,6 +25,10 @@ type fakeCategoryBudgetClient struct {
 	revokeErr error
 }
 
+func (s *fakeCategoryBudgetClient) GetBudgetStatus(ctx context.Context, userID int, budgetID string, at core_domain.Nullable[time.Time]) (*pb.GetBudgetStatusResponse, error) {
+	return nil, nil
+}
+
 func (s *fakeCategoryBudgetClient) CreateBudget(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error) {
 	return core_domain.Budget{}, nil
 }

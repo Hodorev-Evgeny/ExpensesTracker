@@ -11,6 +11,7 @@ import (
 	"time"
 
 	core_domain "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/domain"
+	core_errors "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/errors"
 	corelogger "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/logger"
 	budgetrepository "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/budget/repository/grpc"
 	budgetservice "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/budget/service"
@@ -29,13 +30,14 @@ const testBudgetID = "550e8400-e29b-41d4-a716-446655440000"
 
 type fakeBudgetServer struct {
 	pb.UnimplementedBudgetServiceServer
-	mu sync.Mutex
-	budget *pb.Budget
+	mu             sync.Mutex
+	budget         *pb.Budget
 	listRequests   []*pb.ListBudgetsRequest
 	createRequests []*pb.CreateBudgetRequest
 	updateRequests []*pb.UpdateBudgetRequest
 	getRequests    []*pb.GetBudgetRequest
-	rpcError error
+	statusRequests []*pb.GetBudgetStatusRequest
+	rpcError       error
 }
 
 func (s *fakeBudgetServer) ListBudgets(
@@ -126,6 +128,73 @@ func (s *fakeBudgetServer) UpdateBudget(
 	}, nil
 }
 
+func (s *fakeBudgetServer) GetBudgetStatus(
+	ctx context.Context,
+	req *pb.GetBudgetStatusRequest,
+) (*pb.GetBudgetStatusResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.statusRequests = append(s.statusRequests, req)
+
+	if s.rpcError != nil {
+		return nil, s.rpcError
+	}
+
+	if req.UserId != s.budget.UserId ||
+		req.BudgetId != s.budget.Id {
+		return nil, status.Error(
+			codes.NotFound,
+			"budget not found",
+		)
+	}
+
+	return &pb.GetBudgetStatusResponse{
+		Status: &pb.BudgetStatus{
+			Budget: proto.Clone(s.budget).(*pb.Budget),
+
+			Spent: &pb.Money{
+				AmountMinor: 12000,
+				Currency:    "RUB",
+			},
+
+			Remaining: &pb.Money{
+				AmountMinor: -2000,
+				Currency:    "RUB",
+			},
+
+			UsedPercent: 120,
+			Exceeded:    true,
+
+			PeriodStart: timestamppb.New(
+				time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+			),
+
+			PeriodEnd: timestamppb.New(
+				time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC),
+			),
+		},
+	}, nil
+}
+
+type fakeCategoryReader struct {
+	categories map[int]core_domain.Category
+}
+
+func (f *fakeCategoryReader) GetCategoryByID(
+	ctx context.Context,
+	id int,
+	userID int,
+) (core_domain.Category, error) {
+	category, ok := f.categories[id]
+
+	if !ok || category.User_ID != userID {
+		return core_domain.Category{}, core_errors.ErrNotFound
+	}
+
+	return category, nil
+}
+
 func setupBudgetTest(t *testing.T) (
 	http.Handler,
 	*fakeBudgetServer,
@@ -169,7 +238,21 @@ func setupBudgetTest(t *testing.T) (
 	require.NoError(t, err)
 
 	repository := budgetrepository.NewBudgetRepository(client)
-	service := budgetservice.NewBudgetService(repository)
+	reader := &fakeCategoryReader{
+		categories: map[int]core_domain.Category{
+			7: {
+				ID:      7,
+				Name:    "Food",
+				User_ID: 42,
+			},
+			8: {
+				ID:      8,
+				Name:    "Transport",
+				User_ID: 99,
+			},
+		},
+	}
+	service := budgetservice.NewBudgetService(repository, reader)
 	transport := NewBudgetTransport(service)
 
 	mux := http.NewServeMux()
@@ -566,6 +649,237 @@ func TestBudgetHTTPErrorMapping(t *testing.T) {
 			defer fake.mu.Unlock()
 
 			require.Len(t, fake.listRequests, 1)
+		})
+	}
+}
+
+func TestBudgetCreateCategoryOwnership(t *testing.T) {
+	tests := []struct {
+		name       string
+		categoryID string
+		statusCode int
+		rpcCalls   int
+	}{
+		{
+			name:       "own category",
+			categoryID: "7",
+			statusCode: http.StatusCreated,
+			rpcCalls:   1,
+		},
+		{
+			name:       "foreign category",
+			categoryID: "8",
+			statusCode: http.StatusNotFound,
+			rpcCalls:   0,
+		},
+		{
+			name:       "missing category",
+			categoryID: "999",
+			statusCode: http.StatusNotFound,
+			rpcCalls:   0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler, fake := setupBudgetTest(t)
+
+			resp := budgetRequest(
+				handler,
+				http.MethodPost,
+				"/budget",
+				`{
+                    "category_id": `+tt.categoryID+`,
+                    "period": 1,
+                    "limit": 10000,
+                    "timezone": "Europe/Moscow"
+                }`,
+			)
+
+			require.Equal(
+				t,
+				tt.statusCode,
+				resp.Code,
+				resp.Body.String(),
+			)
+
+			fake.mu.Lock()
+			defer fake.mu.Unlock()
+
+			require.Len(t, fake.createRequests, tt.rpcCalls)
+
+			if tt.rpcCalls > 0 {
+				req := fake.createRequests[0]
+
+				require.Equal(t, int64(42), req.UserId)
+				require.Equal(t, int64(7), req.CategoryId)
+			}
+		})
+	}
+}
+
+func TestGetBudgetStatus(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+	}{
+		{
+			name:  "with at",
+			query: "&at=2026-12-07T12:30:00Z",
+		},
+		{
+			name:  "without at",
+			query: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler, fake := setupBudgetTest(t)
+
+			resp := budgetRequest(
+				handler,
+				http.MethodGet,
+				"/budget/status?id="+testBudgetID+tt.query,
+				"",
+			)
+
+			require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+
+			fake.mu.Lock()
+			defer fake.mu.Unlock()
+
+			require.Len(t, fake.statusRequests, 1)
+
+			req := fake.statusRequests[0]
+
+			require.Equal(t, int64(42), req.UserId)
+			require.Equal(t, testBudgetID, req.BudgetId)
+
+			if tt.query == "" {
+				require.Nil(t, req.At)
+			} else {
+				require.NotNil(t, req.At)
+
+				expected := time.Date(
+					2026, 12, 7, 12, 30, 0, 0, time.UTC,
+				)
+
+				require.True(t, expected.Equal(req.At.AsTime()))
+			}
+		})
+	}
+}
+
+func TestGetForeignBudgetStatus(t *testing.T) {
+	handler, fake := setupBudgetTest(t)
+
+	fake.mu.Lock()
+	fake.budget.UserId = 99
+	fake.mu.Unlock()
+
+	resp := budgetRequest(
+		handler,
+		http.MethodGet,
+		"/budget/status?id="+testBudgetID,
+		"",
+	)
+
+	require.Equal(t, http.StatusNotFound, resp.Code, resp.Body.String())
+
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+
+	require.Len(t, fake.statusRequests, 1)
+	require.Equal(t, int64(42), fake.statusRequests[0].UserId)
+	require.Equal(t, testBudgetID, fake.statusRequests[0].BudgetId)
+}
+
+func TestGetBudgetStatusInvalidAt(t *testing.T) {
+	for _, at := range []string{
+		"invalid-date",
+		"2026-12-07",
+		"2026-13-07T12:30:00Z",
+	} {
+		t.Run(at, func(t *testing.T) {
+			handler, fake := setupBudgetTest(t)
+
+			resp := budgetRequest(
+				handler,
+				http.MethodGet,
+				"/budget/status?id="+testBudgetID+"&at="+at,
+				"",
+			)
+
+			require.Equal(
+				t,
+				http.StatusUnprocessableEntity,
+				resp.Code,
+				resp.Body.String(),
+			)
+
+			fake.mu.Lock()
+			defer fake.mu.Unlock()
+
+			require.Empty(t, fake.statusRequests)
+		})
+	}
+}
+
+func TestGetBudgetStatusErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		code       codes.Code
+		wantStatus int
+	}{
+		{
+			name:       "unavailable",
+			code:       codes.Unavailable,
+			wantStatus: http.StatusServiceUnavailable,
+		},
+		{
+			name:       "deadline exceeded",
+			code:       codes.DeadlineExceeded,
+			wantStatus: http.StatusGatewayTimeout,
+		},
+		{
+			name:       "invalid argument",
+			code:       codes.InvalidArgument,
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "out of range",
+			code:       codes.OutOfRange,
+			wantStatus: http.StatusUnprocessableEntity,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler, fake := setupBudgetTest(t)
+
+			fake.mu.Lock()
+			fake.rpcError = status.Error(tt.code, "budget error")
+			fake.mu.Unlock()
+
+			resp := budgetRequest(
+				handler,
+				http.MethodGet,
+				"/budget/status?id="+testBudgetID,
+				"",
+			)
+
+			require.Equal(
+				t,
+				tt.wantStatus,
+				resp.Code,
+				resp.Body.String(),
+			)
+
+			fake.mu.Lock()
+			defer fake.mu.Unlock()
+
+			require.Len(t, fake.statusRequests, 1)
 		})
 	}
 }

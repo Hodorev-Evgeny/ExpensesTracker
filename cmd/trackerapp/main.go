@@ -147,7 +147,7 @@ func main() {
 	healthRouters := healthTransport.Router()
 
 	budgetRepository := budgetrepository.NewBudgetRepository(budgetClient)
-	budgetService := budgetservice.NewBudgetService(budgetRepository)
+	budgetService := budgetservice.NewBudgetService(budgetRepository, categoryRepository)
 	budgetTransport := budgettransport.NewBudgetTransport(budgetService)
 	budgetRouters := budgetTransport.Router()
 

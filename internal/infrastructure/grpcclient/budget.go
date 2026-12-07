@@ -60,6 +60,13 @@ type BudgetService interface {
 		args OptionalArgsStatus,
 	) (*pb.ListBudgetStatusesResponse, error)
 
+	GetBudgetStatus(
+		ctx context.Context,
+		userID int,
+		budgetID string,
+		at core_domain.Nullable[time.Time],
+	) (*pb.GetBudgetStatusResponse, error)
+
 	GetTimeOut() time.Duration
 }
 
@@ -270,6 +277,31 @@ func (c *BudgetClient) ListBudgetStatuses(
 	if err != nil {
 		return nil, fmt.Errorf("could not list budget statuses: %w", err)
 	}
+	return ans, nil
+}
+
+func (c *BudgetClient) GetBudgetStatus(
+	ctx context.Context,
+	userID int,
+	budgetID string,
+	at core_domain.Nullable[time.Time],
+) (*pb.GetBudgetStatusResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.conf.Timeout)
+	defer cancel()
+
+	req := &pb.GetBudgetStatusRequest{
+		UserId:   int64(userID),
+		BudgetId: budgetID,
+	}
+	if at.Set {
+		req.At = timestamppb.New(*at.Value)
+	}
+
+	ans, err := c.client.GetBudgetStatus(ctx, req)
+	if err != nil {
+		return nil, MappingError(err)
+	}
+
 	return ans, nil
 }
 

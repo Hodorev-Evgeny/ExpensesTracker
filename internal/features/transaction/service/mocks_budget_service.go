@@ -319,6 +319,86 @@ func (_c *MockBudgetService_GetBudget_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// GetBudgetStatus provides a mock function for the type MockBudgetService
+func (_mock *MockBudgetService) GetBudgetStatus(ctx context.Context, userID int, budgetID string, at core_domain.Nullable[time.Time]) (*budgetv1.GetBudgetStatusResponse, error) {
+	ret := _mock.Called(ctx, userID, budgetID, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetBudgetStatus")
+	}
+
+	var r0 *budgetv1.GetBudgetStatusResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, string, core_domain.Nullable[time.Time]) (*budgetv1.GetBudgetStatusResponse, error)); ok {
+		return returnFunc(ctx, userID, budgetID, at)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, string, core_domain.Nullable[time.Time]) *budgetv1.GetBudgetStatusResponse); ok {
+		r0 = returnFunc(ctx, userID, budgetID, at)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*budgetv1.GetBudgetStatusResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int, string, core_domain.Nullable[time.Time]) error); ok {
+		r1 = returnFunc(ctx, userID, budgetID, at)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockBudgetService_GetBudgetStatus_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetBudgetStatus'
+type MockBudgetService_GetBudgetStatus_Call struct {
+	*mock.Call
+}
+
+// GetBudgetStatus is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID int
+//   - budgetID string
+//   - at core_domain.Nullable[time.Time]
+func (_e *MockBudgetService_Expecter) GetBudgetStatus(ctx any, userID any, budgetID any, at any) *MockBudgetService_GetBudgetStatus_Call {
+	return &MockBudgetService_GetBudgetStatus_Call{Call: _e.mock.On("GetBudgetStatus", ctx, userID, budgetID, at)}
+}
+
+func (_c *MockBudgetService_GetBudgetStatus_Call) Run(run func(ctx context.Context, userID int, budgetID string, at core_domain.Nullable[time.Time])) *MockBudgetService_GetBudgetStatus_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 core_domain.Nullable[time.Time]
+		if args[3] != nil {
+			arg3 = args[3].(core_domain.Nullable[time.Time])
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockBudgetService_GetBudgetStatus_Call) Return(getBudgetStatusResponse *budgetv1.GetBudgetStatusResponse, err error) *MockBudgetService_GetBudgetStatus_Call {
+	_c.Call.Return(getBudgetStatusResponse, err)
+	return _c
+}
+
+func (_c *MockBudgetService_GetBudgetStatus_Call) RunAndReturn(run func(ctx context.Context, userID int, budgetID string, at core_domain.Nullable[time.Time]) (*budgetv1.GetBudgetStatusResponse, error)) *MockBudgetService_GetBudgetStatus_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetTimeOut provides a mock function for the type MockBudgetService
 func (_mock *MockBudgetService) GetTimeOut() time.Duration {
 	ret := _mock.Called()

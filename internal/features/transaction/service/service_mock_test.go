@@ -20,6 +20,10 @@ import (
 
 type noopBudgetClient struct{}
 
+func (c noopBudgetClient) GetBudgetStatus(ctx context.Context, userID int, budgetID string, at core_domain.Nullable[time.Time]) (*pb.GetBudgetStatusResponse, error) {
+	return nil, nil
+}
+
 func (c noopBudgetClient) CreateBudget(ctx context.Context, budget core_domain.Budget) (core_domain.Budget, error) {
 	return core_domain.Budget{}, nil
 }

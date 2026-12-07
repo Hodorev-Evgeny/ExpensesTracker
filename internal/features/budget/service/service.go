@@ -2,9 +2,19 @@ package budgetservice
 
 import (
 	"context"
+	"time"
 
 	core_domain "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/domain"
+	pb "github.com/diekinari/budget/api/budgetpb/budget/v1"
 )
+
+type CategoryReader interface {
+	GetCategoryByID(
+		ctx context.Context,
+		id int,
+		userID int,
+	) (core_domain.Category, error)
+}
 
 type BudgetRepository interface {
 	CreateBudget(
@@ -36,14 +46,23 @@ type BudgetRepository interface {
 		userID int,
 		budgetID string,
 	) error
+
+	GetBudgetStatus(
+		ctx context.Context,
+		userID int,
+		budgetID string,
+		at core_domain.Nullable[time.Time],
+	) (*pb.GetBudgetStatusResponse, error)
 }
 
 type BudgetService struct {
-	repository BudgetRepository
+	repository     BudgetRepository
+	categoryReader CategoryReader
 }
 
-func NewBudgetService(repository BudgetRepository) *BudgetService {
+func NewBudgetService(repository BudgetRepository, reader CategoryReader) *BudgetService {
 	return &BudgetService{
-		repository: repository,
+		repository:     repository,
+		categoryReader: reader,
 	}
 }
