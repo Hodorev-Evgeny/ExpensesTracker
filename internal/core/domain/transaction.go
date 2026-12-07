@@ -34,6 +34,7 @@ type PatchTransaction struct {
 	CategoryId      Nullable[int]
 	TypeTransaction Nullable[string]
 	Comments        Nullable[string]
+	Date            Nullable[time.Time]
 }
 
 type DeletedTransaction struct {
@@ -46,12 +47,14 @@ func NewTransactionPatch(
 	category Nullable[int],
 	typeTransaction Nullable[string],
 	comments Nullable[string],
+	date Nullable[time.Time],
 ) PatchTransaction {
 	return PatchTransaction{
 		Sum:             sum,
 		CategoryId:      category,
 		TypeTransaction: typeTransaction,
 		Comments:        comments,
+		Date:            date,
 	}
 }
 
@@ -120,6 +123,16 @@ func (t *Transaction) Validate() error {
 }
 
 func (p *PatchTransaction) Validate() error {
+	if p.Date.Set {
+		if p.Date.Value == nil {
+			return fmt.Errorf("date cannot be null: %w", core_errors.ErrValidation)
+		}
+
+		if p.Date.Value.IsZero() {
+			return fmt.Errorf("date cannot be zero: %w", core_errors.ErrValidation)
+		}
+	}
+
 	if p.Sum.Set && *p.Sum.Value <= 0 {
 		return fmt.Errorf("invalid transaction sum: %d", p.Sum.Value)
 	}
@@ -145,6 +158,10 @@ func (t *Transaction) ApplyPatch(patch PatchTransaction) error {
 	}
 
 	tmp := *t
+
+	if patch.Date.Set {
+		tmp.Date = *patch.Date.Value
+	}
 
 	if patch.TypeTransaction.Set {
 		tmp.Type = *patch.TypeTransaction.Value

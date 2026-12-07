@@ -4,9 +4,11 @@ services:
     volumes: !reset []
     tmpfs:
       - /var/lib/postgresql/data
+
   budget:
     ports: !override
-      - '127.0.0.1:19091:9091'
+      - '127.0.0.1::9091'
+
   migrate:
     build:
       args:

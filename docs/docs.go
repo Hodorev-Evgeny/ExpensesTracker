@@ -237,238 +237,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/limit": {
-            "get": {
-                "description": "Get Limit all with query param",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "limit"
-                ],
-                "summary": "Get Limit all",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Limit for pagination",
-                        "name": "limit",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Offset for pagination",
-                        "name": "offset",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Get limit successfully",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/limittransport.LimitResponse"
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "This limit dont set on category, you need patch category",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "limit"
-                ],
-                "summary": "Create new Limit",
-                "parameters": [
-                    {
-                        "description": "Body for create limit",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/limittransport.LimitDTO"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Create new limit successfully",
-                        "schema": {
-                            "$ref": "#/definitions/limittransport.LimitResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/limit/{id}": {
-            "get": {
-                "description": "Get limit in database ny id",
-                "tags": [
-                    "limit"
-                ],
-                "summary": "Get Limit by id",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "ID limit",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Get limit successfully"
-                    },
-                    "400": {
-                        "description": "Bad request",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not found",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "Delete limit in database",
-                "tags": [
-                    "limit"
-                ],
-                "summary": "Delete Limit",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "ID limit",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "Delete limit successfully"
-                    },
-                    "400": {
-                        "description": "Bad request",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not found",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    }
-                }
-            },
-            "patch": {
-                "description": "Patch limit by id and you can give all param or nothing",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "limit"
-                ],
-                "summary": "Patch Limit",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Limit ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Patch limit body",
-                        "name": "request",
-                        "in": "body",
-                        "schema": {
-                            "$ref": "#/definitions/limittransport.PatchLimit"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Patch limit successfully",
-                        "schema": {
-                            "$ref": "#/definitions/limittransport.LimitResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not found",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/response.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/static": {
             "get": {
                 "description": "Get all static about category and transaction",
@@ -1086,6 +854,113 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "budgetv1.Budget": {
+            "type": "object",
+            "properties": {
+                "category_id": {
+                    "description": "Категория из трекера.",
+                    "type": "integer"
+                },
+                "created_at": {
+                    "$ref": "#/definitions/timestamppb.Timestamp"
+                },
+                "id": {
+                    "description": "UUID, назначается сервисом.",
+                    "type": "string"
+                },
+                "limit": {
+                    "$ref": "#/definitions/budgetv1.Money"
+                },
+                "period": {
+                    "$ref": "#/definitions/budgetv1.Period"
+                },
+                "timezone": {
+                    "description": "Имя зоны IANA, например Europe/Moscow. См. ADR 0004.",
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "budgetv1.BudgetStatus": {
+            "type": "object",
+            "properties": {
+                "budget": {
+                    "$ref": "#/definitions/budgetv1.Budget"
+                },
+                "exceeded": {
+                    "description": "Только spent \u003e limit: ровно 100% не является превышением.",
+                    "type": "boolean"
+                },
+                "period_end": {
+                    "description": "Конец окна исключительно: [period_start, period_end).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/timestamppb.Timestamp"
+                        }
+                    ]
+                },
+                "period_start": {
+                    "$ref": "#/definitions/timestamppb.Timestamp"
+                },
+                "remaining": {
+                    "description": "limit - spent; может быть отрицательным при превышении.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/budgetv1.Money"
+                        }
+                    ]
+                },
+                "spent": {
+                    "description": "Сумма расходов в валюте бюджета; без расходов — 0.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/budgetv1.Money"
+                        }
+                    ]
+                },
+                "used_percent": {
+                    "description": "Доля потраченного от лимита в процентах, целое, округление вниз. Может быть больше 100.",
+                    "type": "integer"
+                }
+            }
+        },
+        "budgetv1.ListBudgetStatusesResponse": {
+            "type": "object",
+            "properties": {
+                "statuses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/budgetv1.BudgetStatus"
+                    }
+                }
+            }
+        },
+        "budgetv1.Money": {
+            "type": "object",
+            "properties": {
+                "amount_minor": {
+                    "type": "integer"
+                },
+                "currency": {
+                    "description": "Три заглавные латинские буквы, например RUB. Справочник ISO не проверяется;\nконвертации валют нет. Разные валюты не складываются.",
+                    "type": "string"
+                }
+            }
+        },
+        "budgetv1.Period": {
+            "type": "integer",
+            "format": "int32",
+            "enum": [
+                0,
+                1
+            ],
+            "x-enum-varnames": [
+                "Period_PERIOD_UNSPECIFIED",
+                "Period_PERIOD_MONTH"
+            ]
+        },
         "categorytransport.CategoryRequest": {
             "type": "object",
             "required": [
@@ -1097,10 +972,6 @@ const docTemplate = `{
                     "maxLength": 20,
                     "minLength": 3,
                     "example": "Medicine"
-                },
-                "limit_id": {
-                    "type": "integer",
-                    "example": 1
                 }
             }
         },
@@ -1114,75 +985,17 @@ const docTemplate = `{
                 "id": {
                     "type": "integer",
                     "example": 4
-                },
-                "limit_id": {
-                    "type": "integer",
-                    "example": 1
                 }
             }
         },
         "categorytransport.CategoryUpdateRequest": {
             "type": "object",
             "required": [
-                "limit_id",
                 "title"
             ],
             "properties": {
-                "limit_id": {
-                    "type": "integer"
-                },
                 "title": {
                     "type": "string"
-                }
-            }
-        },
-        "limittransport.LimitDTO": {
-            "type": "object",
-            "required": [
-                "amount_limit",
-                "duration"
-            ],
-            "properties": {
-                "amount_limit": {
-                    "type": "integer",
-                    "example": 1000
-                },
-                "duration": {
-                    "type": "string",
-                    "example": "2006-01-02T15:04:05-07:00"
-                }
-            }
-        },
-        "limittransport.LimitResponse": {
-            "type": "object",
-            "required": [
-                "amount_limit",
-                "duration"
-            ],
-            "properties": {
-                "amount_limit": {
-                    "type": "integer",
-                    "example": 1000
-                },
-                "duration": {
-                    "type": "string",
-                    "example": "2006-01-02T15:04:05-07:00"
-                },
-                "id": {
-                    "type": "integer"
-                }
-            }
-        },
-        "limittransport.PatchLimit": {
-            "type": "object",
-            "properties": {
-                "amount_limit": {
-                    "type": "integer",
-                    "example": 1
-                },
-                "duration": {
-                    "type": "string",
-                    "example": "2006-01-02T15:04:05-07:00"
                 }
             }
         },
@@ -1228,6 +1041,9 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 1200
                 },
+                "message": {
+                    "type": "string"
+                },
                 "share_category": {
                     "type": "object",
                     "additionalProperties": {
@@ -1239,6 +1055,12 @@ const docTemplate = `{
                         "Medicine": 0.42
                     }
                 },
+                "static_budget": {
+                    "$ref": "#/definitions/budgetv1.ListBudgetStatusesResponse"
+                },
+                "statistics_status": {
+                    "type": "string"
+                },
                 "sum_expenditure": {
                     "type": "integer",
                     "example": 1230
@@ -1246,6 +1068,19 @@ const docTemplate = `{
                 "sum_income": {
                     "type": "integer",
                     "example": 1255
+                }
+            }
+        },
+        "timestamppb.Timestamp": {
+            "type": "object",
+            "properties": {
+                "nanos": {
+                    "description": "Non-negative fractions of a second at nanosecond resolution. This field is\nthe nanosecond portion of the duration, not an alternative to seconds.\nNegative second values with fractions must still have non-negative nanos\nvalues that count forward in time. Must be between 0 and 999,999,999\ninclusive.",
+                    "type": "integer"
+                },
+                "seconds": {
+                    "description": "Represents seconds of UTC time since Unix epoch 1970-01-01T00:00:00Z. Must\nbe between -62135596800 and 253402300799 inclusive (which corresponds to\n0001-01-01T00:00:00Z to 9999-12-31T23:59:59Z).",
+                    "type": "integer"
                 }
             }
         },
@@ -1259,6 +1094,10 @@ const docTemplate = `{
                 "comments": {
                     "type": "string",
                     "example": "comment"
+                },
+                "date": {
+                    "type": "string",
+                    "example": "2026-12-07T12:30:00Z"
                 },
                 "sum": {
                     "type": "integer",

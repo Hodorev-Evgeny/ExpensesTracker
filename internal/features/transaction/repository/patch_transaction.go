@@ -20,8 +20,8 @@ func (r *TransactionRepository) PatchTransaction(
 
 	quary := `
 		UPDATE trackerapp.transactions
-		SET sum=$1, category_id=$2, type_transaction=$3, comments=$4, time_changes=$5
-		WHERE id=$6 AND user_id = $7
+		SET sum=$1, category_id=$2, type_transaction=$3, comments=$4, time_changes=$5, date=$6
+		WHERE id=$7 AND user_id = $8
 		RETURNING id, sum, type_transaction, date, category_id, user_id, comments, time_create, time_changes;`
 
 	row := r.pool.QueryRow(ctx, quary,
@@ -30,6 +30,7 @@ func (r *TransactionRepository) PatchTransaction(
 		transaction.Type,
 		transaction.Comments,
 		transaction.TimeChange,
+		transaction.Date,
 		transaction.ID,
 		userID,
 	)

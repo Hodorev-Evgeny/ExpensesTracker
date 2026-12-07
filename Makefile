@@ -33,7 +33,7 @@ migrate-create:
 		echo "Dont have seq"; \
 		exit 1; \
 	fi; \
-		docker compose run --rm migrate \
+	docker compose run --rm tracker-migrate \
 		create \
 		-ext sql \
 		-dir /migrations \
@@ -44,15 +44,15 @@ migrate-action:
 		echo "Dont have action"; \
 		exit 1; \
 	fi; \
-	docker compose run --rm migrate \
+	docker compose run --rm tracker-migrate \
 		-path /migrations \
 		-database postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@data-base:5432/${POSTGRES_DB}?sslmode=disable \
 		"$(action)"
 
 clean_migrate:
-	@docker compose run --rm migrate \
+	@docker compose run --rm tracker-migrate \
 		-path /migrations \
-     	-database postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@data-base:5432/${POSTGRES_DB}?sslmode=disable force 0
+		-database postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@data-base:5432/${POSTGRES_DB}?sslmode=disable force 0
 
 migrate-up:
 	@make migrate-action action=up
@@ -155,7 +155,20 @@ docker-config:
 .PHONY: test-e2e
 
 test-e2e:
-	@set -e; \
-	trap 'docker compose --env-file .env -f test/e2e/docker-compose.e2e.yaml down -v --remove-orphans' EXIT; \
-	docker compose --env-file .env -f test/e2e/docker-compose.e2e.yaml up -d --build --wait tracker-app; \
-	E2E_RUN=1 go test -tags=e2e -count=1 -v ./test/e2e/...
+	@set -eu; \
+	project="expensestracker-e2e-$$(date +%s%N)-$$$$"; \
+	compose() { \
+		docker compose \
+			-p "$$project" \
+			--env-file .env \
+			-f test/e2e/docker-compose.e2e.yaml "$$@"; \
+	}; \
+	trap 'compose down -v --remove-orphans' EXIT; \
+	compose up -d --build --wait tracker-app; \
+	tracker_addr="$$(compose port tracker-app 8080)"; \
+	budget_addr="$$(compose port budget 9091)"; \
+	E2E_RUN=1 \
+	E2E_PROJECT="$$project" \
+	E2E_TRACKER_ADDR="$$tracker_addr" \
+	E2E_BUDGET_ADDR="$$budget_addr" \
+	go test -tags=e2e -count=1 -v ./test/e2e/...

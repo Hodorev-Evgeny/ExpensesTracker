@@ -1,13 +1,9 @@
-import { categoriesApi, limitsApi, statsApi, transactionsApi, usersApi } from "./api.js?v=11";
+import { categoriesApi, statsApi, transactionsApi, usersApi } from "./api.js?v=11";
 import { DEFAULT_PAGE_SIZE } from "./config.js?v=11";
 import {
-  getCategoryByLimitId,
   getCategoryId,
-  getCategoryLimitId,
   getCategoryTitle,
   getCategoryUserId,
-  getLimitId,
-  setCategoryLimitId,
   setCurrentUser,
   setTheme,
   state,
@@ -27,17 +23,14 @@ import {
   $,
   $$,
   fillCategoryForm,
-  fillLimitForm,
   fillTransactionForm,
   fillUserForm,
   renderCategories,
   renderCategorySelects,
-  renderLimits,
   renderStats,
   renderTransactions,
   renderUsers,
   resetCategoryForm,
-  resetLimitForm,
   resetTransactionForm,
   resetUserForm,
   setLoading,
@@ -45,7 +38,6 @@ import {
   updateThemeButton,
 } from "./render.js?v=11";
 
-const CATEGORY_LIMIT_PATCH_FIELD = "limit_id";
 
 function getFormData(form) {
   return Object.fromEntries(new FormData(form).entries());
@@ -162,43 +154,8 @@ function filterCurrentUserCategories(categories) {
   });
 }
 
-function getLimitCategoryId(limit) {
-  return limit?.category_id ?? limit?.categoryId ?? limit?.CategoryID ?? limit?.CategoryId;
-}
 
-function getLimitUserId(limit) {
-  return limit?.user_id ?? limit?.userId ?? limit?.UserID ?? limit?.UserId;
-}
 
-function filterCurrentUserLimits(limits) {
-  const currentCategoryIds = new Set(
-      state.categories
-          .map((category) => Number(getCategoryId(category)))
-          .filter((id) => Number.isFinite(id) && id > 0),
-  );
-
-  const currentLimitIds = new Set(
-      state.categories
-          .map((category) => Number(getCategoryLimitId(category)))
-          .filter((id) => Number.isFinite(id) && id > 0),
-  );
-
-  return (Array.isArray(limits) ? limits : []).filter((limit) => {
-    const limitId = Number(getLimitId(limit));
-    const limitUserId = Number(getLimitUserId(limit));
-    const limitCategoryId = Number(getLimitCategoryId(limit));
-
-    if (Number.isFinite(limitUserId) && limitUserId > 0) {
-      return Number(limitUserId) === Number(state.userId);
-    }
-
-    if (Number.isFinite(limitCategoryId) && limitCategoryId > 0) {
-      return currentCategoryIds.has(limitCategoryId);
-    }
-
-    return Number.isFinite(limitId) && currentLimitIds.has(limitId);
-  });
-}
 
 function prepareTransactionQuery(filterData = {}) {
   return onlyFilled({
@@ -299,7 +256,6 @@ async function loadTransactions(filterData = state.filters.transactions) {
   const visibleTransactions = applyLocalTransactionFilters(state.transactions, state.filters.transactions);
 
   renderTransactions(visibleTransactions);
-  renderLimits();
 }
 
 async function loadStats(filterData = {}) {
@@ -308,44 +264,8 @@ async function loadStats(filterData = {}) {
   renderStats();
 }
 
-async function loadLimits() {
-  const limits = await limitsApi.list({ limit: 100, offset: 0 });
-  state.limits = filterCurrentUserLimits(limits);
-  renderLimits();
-}
 
-async function attachLimitToCategory(categoryId, limitId) {
-  const category = findCategoryById(categoryId);
 
-  if (!category) {
-    throw new Error("Категория для лимита не найдена");
-  }
-
-  setCategoryLimitId(categoryId, limitId);
-
-  try {
-    await categoriesApi.update(categoryId, {
-      title: getCategoryTitle(category),
-      [CATEGORY_LIMIT_PATCH_FIELD]: limitId,
-    });
-  } catch (error) {
-    console.warn("Не удалось сохранить limit_id в категории на backend", error);
-    showToast("Лимит сохранён. Привязка к категории сохранена локально, но backend её не принял.", "warning");
-  }
-}
-
-async function detachLimitFromCategory(limitId) {
-  const category = getCategoryByLimitId(limitId);
-  if (!category) return;
-
-  const categoryId = getCategoryId(category);
-  setCategoryLimitId(categoryId, null);
-
-  await categoriesApi.update(categoryId, {
-    title: getCategoryTitle(category),
-    [CATEGORY_LIMIT_PATCH_FIELD]: null,
-  });
-}
 
 async function reloadMainData() {
   const app = $(".app");
@@ -357,7 +277,6 @@ async function reloadMainData() {
 
     const results = await Promise.allSettled([
       loadTransactions(),
-      loadLimits(),
       loadStats(getFormData($("#statsFilterForm"))),
     ]);
 
@@ -368,7 +287,6 @@ async function reloadMainData() {
       }
     });
 
-    renderLimits();
   } catch (error) {
     console.error(error);
     renderUsers();
@@ -517,10 +435,8 @@ function setupCategories() {
       const categoryName = validateCategoryName(data.category_name);
 
       if (id) {
-        const category = findCategoryById(id);
         await categoriesApi.update(id, onlyFilled({
           title: categoryName,
-          [CATEGORY_LIMIT_PATCH_FIELD]: getCategoryLimitId(category),
         }));
       } else {
         await categoriesApi.create({
@@ -568,107 +484,16 @@ function setupCategories() {
 
       runSafely(async () => {
         await categoriesApi.delete(id);
-        setCategoryLimitId(id, null);
         await loadCategories();
+        await Promise.allSettled([
+          loadTransactions(),
+          loadStats(getFormData($("#statsFilterForm"))),
+        ]);
       }, "Категория удалена");
     }
   });
 }
 
-function setupLimits() {
-  $("#limitForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-
-    runSafely(async () => {
-      const data = getFormData(event.currentTarget);
-      const id = data.id;
-      const categoryId = assertPositiveInteger(data.category_id, "Категория лимита");
-      const amountLimit = assertPositiveInteger(data.amount_limit, "Сумма лимита");
-      assertDateTimeLocal(data.duration, "Период лимита");
-
-      const payload = {
-        amount_limit: amountLimit,
-        duration: toApiDateTime(data.duration),
-      };
-
-      let savedLimit;
-
-      if (id) {
-        savedLimit = await limitsApi.update(id, payload);
-      } else {
-        savedLimit = await limitsApi.create(payload);
-      }
-
-      const savedLimitId = getLimitId(savedLimit) ?? Number(id);
-
-      if (!savedLimitId) {
-        throw new Error("Backend не вернул id лимита");
-      }
-
-      await attachLimitToCategory(categoryId, savedLimitId);
-
-      resetLimitForm();
-
-      await Promise.allSettled([
-        loadCategories(),
-        loadLimits(),
-        loadTransactions(),
-        loadStats(getFormData($("#statsFilterForm"))),
-      ]);
-    }, "Лимит сохранён и привязан к категории");
-  });
-
-  $("#reloadLimitsBtn").addEventListener("click", () => {
-    runSafely(async () => {
-      await Promise.allSettled([loadCategories(), loadLimits(), loadTransactions()]);
-    }, "Лимиты обновлены");
-  });
-
-  $("#resetLimitFormBtn").addEventListener("click", () => {
-    window.setTimeout(resetLimitForm);
-  });
-
-  $("#limitsTbody").addEventListener("click", async (event) => {
-    const button = event.target.closest("button[data-action]");
-    if (!button) return;
-
-    const id = button.closest("tr")?.dataset.id;
-    const action = button.dataset.action;
-    const limit = state.limits.find((item) => Number(getLimitId(item)) === Number(id));
-
-    if (!id || !limit) return;
-
-    if (action === "edit") {
-      fillLimitForm(limit);
-      window.scrollTo({ top: $("#limitForm").offsetTop - 40, behavior: "smooth" });
-      return;
-    }
-
-    if (action === "delete") {
-      const linkedCategory = getCategoryByLimitId(id);
-
-      const confirmed = await confirmAction({
-        title: "Удалить лимит?",
-        text: linkedCategory
-            ? `Лимит #${id}, привязанный к категории «${getCategoryTitle(linkedCategory)}», будет удалён.`
-            : `Лимит #${id} будет удалён.`,
-      });
-
-      if (!confirmed) return;
-
-      runSafely(async () => {
-        await limitsApi.delete(id);
-        await detachLimitFromCategory(id).catch((error) => console.warn("Не удалось отвязать лимит от категории", error));
-        await Promise.allSettled([
-          loadCategories(),
-          loadLimits(),
-          loadTransactions(),
-          loadStats(getFormData($("#statsFilterForm"))),
-        ]);
-      }, "Лимит удалён");
-    }
-  });
-}
 
 function setupUsers() {
   $("#userForm").addEventListener("submit", (event) => {
@@ -722,7 +547,6 @@ function setupApp() {
   setupStats();
   setupTransactions();
   setupCategories();
-  setupLimits();
   setupUsers();
   setDefaultDates();
 

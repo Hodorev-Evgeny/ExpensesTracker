@@ -13,8 +13,7 @@ import (
 )
 
 type CategoryUpdateRequest struct {
-	Title    core_http_types.Nullable[string] `json:"title" validate:"required" swaggertype:"string"`
-	Limit_id core_http_types.Nullable[int]    `json:"limit_id" validate:"required" swaggertype:"integer"`
+	Title core_http_types.Nullable[string] `json:"title" validate:"required" swaggertype:"string"`
 }
 
 func (u *CategoryUpdateRequest) Validate() error {
@@ -64,7 +63,7 @@ func (h *CategoryHTTPHandler) RenameCategory(w http.ResponseWriter, r *http.Requ
 			"user is not registered")
 		return
 	}
-	categoryUpdate := core_domain.RequestUpdateFromDomain(request.Title.ToDomain(), request.Limit_id.ToDomain())
+	categoryUpdate := core_domain.RequestUpdateFromDomain(request.Title.ToDomain())
 
 	categoryDomain, err := h.CategoryService.RenameCategory(ctx, categoryID, categoryUpdate, userID)
 	if err != nil {

@@ -23,9 +23,6 @@ import (
 	categorytransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/category/transport/http"
 	healthrepo "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/health/repository"
 	healthtransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/health/transport"
-	limitrepo "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/limit/repository"
-	limitservice "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/limit/service"
-	limittransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/limit/transport"
 	statsrepo "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/static/repository"
 	statsservice "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/static/service"
 	statstransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/static/transport"
@@ -127,11 +124,6 @@ func main() {
 	transactionTransport := transactiontransport.NewTransactionHTTPHandler(transactionService)
 	transactionRouters := transactionTransport.Router()
 
-	limitRepository := limitrepo.NewLimitRepository(pool)
-	limitService := limitservice.NewLimitService(limitRepository)
-	limitTransport := limittransport.NewLimitHTTPHandler(limitService)
-	limitRouters := limitTransport.Router()
-
 	staticRepository := statsrepo.NewStaticRepository(pool, budgetClient)
 	staticService := statsservice.NewStaticService(staticRepository)
 	staticTransport := statstransport.NewStaticHTTPHandler(staticService)
@@ -155,7 +147,6 @@ func main() {
 	apiVersionRouter.RegisterAPIRoutes(userRouters...)
 	apiVersionRouter.RegisterAPIRoutes(categoryRouters...)
 	apiVersionRouter.RegisterAPIRoutes(transactionRouters...)
-	apiVersionRouter.RegisterAPIRoutes(limitRouters...)
 	apiVersionRouter.RegisterAPIRoutes(staticRouters...)
 	apiVersionRouter.RegisterAPIRoutes(healthRouters...)
 	apiVersionRouter.RegisterAPIRoutes(budgetRouters...)

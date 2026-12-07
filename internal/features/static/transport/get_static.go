@@ -25,7 +25,7 @@ type StaticResponse struct {
 	ShareCategory      map[string]float64             `json:"share_category" example:"Medicine:0.42,Medic:0.58"`
 	MaxIncome          int                            `json:"max_income" example:"1200"`
 	MaxExpenditure     int                            `json:"max_expenditure" example:"155"`
-	StaticBudget       *pb.ListBudgetStatusesResponse `json:"static_budget" example:"[]"`
+	StaticBudget       *pb.ListBudgetStatusesResponse `json:"static_budget"`
 	StatusStaticBudget string                         `json:"statistics_status"`
 	Message            string                         `json:"message,omitempty"`
 }
