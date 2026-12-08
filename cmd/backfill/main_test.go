@@ -11,6 +11,8 @@ import (
 	"github.com/Hodorev-Evgeny/ExpensesTracker"
 	corelogger "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/logger"
 	pgpool "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/repository/postgresql/pool/pgx"
+	core_domain "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/domain"
+	"github.com/Hodorev-Evgeny/ExpensesTracker/internal/infrastructure/grpcclient"
 )
 
 func TestIntegrationBackfillNullableComments(t *testing.T) {
