@@ -380,6 +380,116 @@ export function renderUsers() {
   renderProfile();
 }
 
+export function renderBudgetStats(stats) {
+  const root = $("#budgetStats");
+  if (!root) return;
+
+  root.innerHTML = "";
+
+  const status = stats.statistics_status;
+
+  if (
+      (status && status.toLowerCase() !== "ok") ||
+      !stats.static_budget
+  ) {
+    root.innerHTML = `
+      <p class="badge badge-warning">
+        Статистика бюджетов недоступна
+      </p>
+      <p>${escapeHtml(stats.message || status || "")}</p>
+    `;
+    return;
+  }
+
+  const budgets = stats.static_budget.statuses ?? [];
+
+  if (!budgets.length) {
+    root.innerHTML = `
+      <p class="empty-state">Бюджеты не найдены.</p>
+    `;
+    return;
+  }
+
+  const money = (value) => {
+    if (value == null) return "—";
+
+    const currency = value.currency;
+
+    if (!currency) return "—";
+
+    const formatter = new Intl.NumberFormat("ru-RU", {
+      style: "currency",
+      currency,
+      currencyDisplay: "code",
+    });
+
+    const digits =
+        formatter.resolvedOptions().maximumFractionDigits;
+
+    const amount =
+        Number(value.amount_minor ?? 0) / 10 ** digits;
+
+    return escapeHtml(formatter.format(amount));
+  };
+
+  const date = (value) => {
+    if (value == null) return "—";
+
+    if (typeof value === "object") {
+      const milliseconds =
+          Number(value.seconds ?? 0) * 1000 +
+          Number(value.nanos ?? 0) / 1e6;
+
+      return formatDate(new Date(milliseconds));
+    }
+
+    return formatDate(value);
+  };
+
+  budgets.forEach((budgetStatus) => {
+    const row = document.createElement("article");
+    row.className = "card";
+
+    const exceeded = budgetStatus.exceeded ?? false;
+
+    row.innerHTML = `
+      <h3>
+        ${escapeHtml(
+        getCategoryName(budgetStatus.budget?.category_id)
+    )}
+      </h3>
+
+      <p>
+        Период:
+        ${escapeHtml(date(budgetStatus.period_start))}
+        —
+        ${escapeHtml(date(budgetStatus.period_end))}
+      </p>
+
+      <p>Потрачено: ${money(budgetStatus.spent)}</p>
+      <p>Осталось: ${money(budgetStatus.remaining)}</p>
+
+      <p>
+        Использовано: ${escapeHtml(
+        budgetStatus.used_percent ?? 0
+    )}%
+      </p>
+
+      <span class="badge ${
+        exceeded ? "badge-expense" : "badge-positive"
+    }">
+        ${
+        exceeded
+            ? "Лимит превышен"
+            : "Лимит не превышен"
+    }
+      </span>
+    `;
+
+    root.append(row);
+  });
+}
+
 export function renderStats() {
   const stats = state.stats || {};
 
@@ -391,6 +501,7 @@ export function renderStats() {
   $("#statAvgIncome").textContent = formatMoney(stats.avg_income);
   $("#statCostCategory").textContent = stats.cost_category || "—";
   $("#statMaxExpense").textContent = formatMoney(stats.max_expenditure);
+  renderBudgetStats(stats);
 
   const shareList = $("#categoryShareList");
   if (!shareList) return;
