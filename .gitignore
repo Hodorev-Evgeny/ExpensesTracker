@@ -1,5 +1,6 @@
 .idea
 .env
+.env.budget
 .out/
 out/
 .env.budget

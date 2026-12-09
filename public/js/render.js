@@ -1,13 +1,8 @@
 import { TRANSACTION_TYPES } from "./config.js?v=11";
 import {
-  getCategoryByLimitId,
   getCategoryId,
-  getCategoryLimitId,
   getCategoryName,
   getCategoryTitle,
-  getLimitAmount,
-  getLimitDuration,
-  getLimitId,
   getUserEmail,
   getUserFullName,
   getUserId,
@@ -112,12 +107,11 @@ export function renderCategorySelects() {
     $("#transactionCategoryId"),
     $("#filterCategoryId"),
     $("#statsCategoryId"),
-    $("#limitCategoryId"),
   ].filter(Boolean);
 
   selects.forEach((select) => {
     const currentValue = select.value;
-    const firstOptionText = select.id === "transactionCategoryId" || select.id === "limitCategoryId"
+    const firstOptionText = select.id === "transactionCategoryId"
       ? "Выберите категорию"
       : "Все категории";
 
@@ -152,20 +146,17 @@ export function renderCategories() {
   tbody.innerHTML = "";
 
   if (!categories.length) {
-    tbody.innerHTML = `<tr><td colspan="4" class="empty-cell">Категории пока не созданы.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="3" class="empty-cell">Категории пока не созданы.</td></tr>`;
     return;
   }
 
   categories.forEach((category) => {
     const categoryId = getCategoryId(category);
-    const limitId = getCategoryLimitId(category);
     const row = template.content.firstElementChild.cloneNode(true);
     row.dataset.id = categoryId ?? "";
     row.querySelector('[data-cell="id"]').textContent = categoryId ?? "—";
     row.querySelector('[data-cell="category_name"]').textContent = getCategoryTitle(category) ?? "—";
-    row.querySelector('[data-cell="limit_id"]').innerHTML = limitId
-      ? `<span class="badge badge-positive">Лимит #${escapeHtml(limitId)}</span>`
-      : `<span class="badge badge-neutral">Без лимита</span>`;
+
     tbody.append(row);
   });
 }
@@ -209,105 +200,8 @@ export function renderTransactions(transactions = state.transactions) {
   });
 }
 
-function getExpenseSumByCategory(categoryId, duration) {
-  const durationTime = duration ? new Date(duration).getTime() : null;
 
-  return state.transactions.reduce((sum, transaction) => {
-    const transactionCategoryId = transaction.category_id ?? transaction.categoryId ?? transaction.CategoryID ?? transaction.CategoryId;
-    const transactionType = transaction.type ?? transaction.Type;
 
-    if (Number(transactionCategoryId) !== Number(categoryId)) return sum;
-    if (!String(transactionType).toLowerCase().includes("expenditure")) return sum;
-
-    if (durationTime) {
-      const transactionTime = new Date(transaction.date ?? transaction.Date).getTime();
-      if (!Number.isNaN(transactionTime) && transactionTime > durationTime) return sum;
-    }
-
-    return sum + Number(transaction.sum ?? transaction.Sum ?? 0);
-  }, 0);
-}
-
-function getLimitStatus(spent, amount) {
-  if (!amount) {
-    return { label: "Нет суммы", className: "badge-neutral" };
-  }
-
-  const progress = spent / amount;
-
-  if (progress >= 1) {
-    return { label: "Лимит превышен", className: "badge-expense" };
-  }
-
-  if (progress >= 0.8) {
-    return { label: "Почти достигнут", className: "badge-warning" };
-  }
-
-  return { label: "Не достигнут", className: "badge-positive" };
-}
-
-export function renderLimits() {
-  const tbody = $("#limitsTbody");
-  const count = $("#limitsCount");
-  const template = $("#limitRowTemplate");
-
-  const rawLimits = Array.isArray(state.limits) ? state.limits : [];
-  const currentLimitIds = new Set(
-    state.categories
-      .map((category) => Number(getCategoryLimitId(category)))
-      .filter((id) => Number.isFinite(id) && id > 0),
-  );
-  const currentCategoryIds = new Set(
-    state.categories
-      .map((category) => Number(getCategoryId(category)))
-      .filter((id) => Number.isFinite(id) && id > 0),
-  );
-  const limits = rawLimits.filter((limit) => {
-    const limitId = Number(getLimitId(limit));
-    const linkedCategory = getCategoryByLimitId(limitId);
-    const categoryId = Number(limit.category_id ?? limit.categoryId ?? limit.CategoryID ?? limit.CategoryId);
-    const userId = Number(limit.user_id ?? limit.userId ?? limit.UserID ?? limit.UserId);
-
-    if (Number.isFinite(userId) && userId > 0) return Number(userId) === Number(state.userId);
-    if (linkedCategory) return true;
-    if (Number.isFinite(categoryId) && categoryId > 0) return currentCategoryIds.has(categoryId);
-    return Number.isFinite(limitId) && currentLimitIds.has(limitId);
-  });
-
-  if (count) count.textContent = `${limits.length} записей`;
-  if (!tbody || !template) return;
-
-  tbody.innerHTML = "";
-
-  if (!limits.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">Лимиты пока не созданы.</td></tr>`;
-    return;
-  }
-
-  limits.forEach((limit) => {
-    const limitId = getLimitId(limit);
-    const amount = Number(getLimitAmount(limit)) || 0;
-    const duration = getLimitDuration(limit);
-    const linkedCategory = getCategoryByLimitId(limitId);
-    const categoryId = linkedCategory
-      ? getCategoryId(linkedCategory)
-      : limit.category_id ?? limit.categoryId ?? limit.CategoryID ?? limit.CategoryId;
-    const spent = categoryId ? getExpenseSumByCategory(categoryId, duration) : 0;
-    const status = categoryId
-      ? getLimitStatus(spent, amount)
-      : { label: "Не привязан", className: "badge-neutral" };
-
-    const row = template.content.firstElementChild.cloneNode(true);
-    row.dataset.id = limitId ?? "";
-    row.querySelector('[data-cell="id"]').textContent = limitId ?? "—";
-    row.querySelector('[data-cell="category"]').textContent = categoryId ? getCategoryName(categoryId) : "Не привязан";
-    row.querySelector('[data-cell="amount_limit"]').textContent = formatMoney(amount);
-    row.querySelector('[data-cell="duration"]').textContent = formatDate(duration);
-    row.querySelector('[data-cell="spent"]').textContent = categoryId ? formatMoney(spent) : "—";
-    row.querySelector('[data-cell="status"]').innerHTML = `<span class="badge ${status.className}">${status.label}</span>`;
-    tbody.append(row);
-  });
-}
 
 function getActiveUser() {
   return state.currentUser;
@@ -546,15 +440,6 @@ export function fillCategoryForm(category) {
   $("#categoryName").value = getCategoryTitle(category) ?? "";
 }
 
-export function fillLimitForm(limit) {
-  const limitId = getLimitId(limit);
-  const linkedCategory = getCategoryByLimitId(limitId);
-
-  $("#limitId").value = limitId ?? "";
-  $("#limitCategoryId").value = linkedCategory ? getCategoryId(linkedCategory) : "";
-  $("#limitAmount").value = getLimitAmount(limit) ?? "";
-  $("#limitDuration").value = toLocalDateTimeInputValue(getLimitDuration(limit));
-}
 
 export function fillUserForm(user) {
   $("#userId").value = getUserId(user) ?? "";
@@ -576,10 +461,6 @@ export function resetCategoryForm() {
   $("#categoryId").value = "";
 }
 
-export function resetLimitForm() {
-  $("#limitForm").reset();
-  $("#limitId").value = "";
-}
 
 export function resetUserForm() {
   fillUserForm(state.currentUser || {});

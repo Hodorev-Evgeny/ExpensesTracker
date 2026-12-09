@@ -107,10 +107,9 @@ func TestServiceCategory(t *testing.T) {
 		service := NewCategoryService(repo, client)
 
 		category := core_domain.Category{
-			ID:       1,
-			Name:     "test",
-			User_ID:  12,
-			Limit_id: nil,
+			ID:      1,
+			Name:    "test",
+			User_ID: 12,
 		}
 
 		repo.EXPECT().

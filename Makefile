@@ -1,5 +1,6 @@
 -include .env
 export
+GOOSE_VERSION        := v3.24.1
 
 export PROJECT_ROOT=$(shell pwd)
 
@@ -32,7 +33,7 @@ migrate-create:
 		echo "Dont have seq"; \
 		exit 1; \
 	fi; \
-		docker compose run --rm migrate \
+	docker compose run --rm tracker-migrate \
 		create \
 		-ext sql \
 		-dir /migrations \
@@ -43,15 +44,15 @@ migrate-action:
 		echo "Dont have action"; \
 		exit 1; \
 	fi; \
-	docker compose run --rm migrate \
+	docker compose run --rm tracker-migrate \
 		-path /migrations \
 		-database postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@data-base:5432/${POSTGRES_DB}?sslmode=disable \
 		"$(action)"
 
 clean_migrate:
-	@docker compose run --rm migrate \
+	@docker compose run --rm tracker-migrate \
 		-path /migrations \
-     	-database postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@data-base:5432/${POSTGRES_DB}?sslmode=disable force 0
+		-database postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@data-base:5432/${POSTGRES_DB}?sslmode=disable force 0
 
 migrate-up:
 	@make migrate-action action=up
@@ -84,7 +85,8 @@ app-run:
 	go run ${PROJECT_ROOT}/cmd/trackerapp/main.go
 
 tracker-deploy-run:
-	@docker compose up -d --build tracker-app
+	@docker compose build --build-arg GOOSE_VERSION=$(GOOSE_VERSION)
+	@docker compose up -d tracker-app
 
 tracker-deploy-stop:
 	@docker compose down tracker-app
@@ -146,3 +148,27 @@ send-transaction:
      	export POSTGRES_HOST=localhost && \
      	go mod tidy && \
      	go run ${PROJECT_ROOT}/cmd/backfill/main.go
+
+docker-config:
+	docker compose config --services
+
+.PHONY: test-e2e
+
+test-e2e:
+	@set -eu; \
+	project="expensestracker-e2e-$$(date +%s%N)-$$$$"; \
+	compose() { \
+		docker compose \
+			-p "$$project" \
+			--env-file .env \
+			-f test/e2e/docker-compose.e2e.yaml "$$@"; \
+	}; \
+	trap 'compose down -v --remove-orphans' EXIT; \
+	compose up -d --build --wait tracker-app; \
+	tracker_addr="$$(compose port tracker-app 8080)"; \
+	budget_addr="$$(compose port budget 9091)"; \
+	E2E_RUN=1 \
+	E2E_PROJECT="$$project" \
+	E2E_TRACKER_ADDR="$$tracker_addr" \
+	E2E_BUDGET_ADDR="$$budget_addr" \
+	go test -tags=e2e -count=1 -v ./test/e2e/...

@@ -13,10 +13,6 @@ packages:
     interfaces:
       CategoryRepository:
 
-  github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/limit/service:
-    interfaces:
-      LimitRepository:
-
   github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/static/service:
     interfaces:
       StaticeRepository:

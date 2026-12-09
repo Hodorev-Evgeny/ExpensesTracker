@@ -1,3 +1,8 @@
+include:
+  - path:
+      - git@github.com:diekinari/budget.git#main:deployments/docker-compose.yml
+    env_file: .env.budget
+
 services:
   tracker-app:
     env_file:
@@ -5,6 +10,8 @@ services:
     build:
       context: .
       dockerfile: cmd/trackerapp/Dockerfile
+      ssh:
+        - default
     container_name: "main-app"
     ports:
       - "8080:8080"
@@ -12,6 +19,10 @@ services:
       redis-db:
         condition: service_started
       data-base:
+        condition: service_healthy
+      tracker-migrate:
+        condition: service_completed_successfully
+      budget:
         condition: service_healthy
 
   data-base:
@@ -45,11 +56,19 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
 
-  migrate:
+  tracker-migrate:
     image: migrate/migrate:v4.19.1
-    container_name: migrate-container
     volumes:
       - ${PROJECT_ROOT}/migrations:/migrations
+    command:
+      - -path
+      - /migrations
+      - -database
+      - postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@data-base:5432/${POSTGRES_DB}?sslmode=disable
+      - up
+    depends_on:
+      data-base:
+        condition: service_healthy
 
   forwarder-port:
     image: alpine/socat:1.8.0.3
@@ -63,9 +82,19 @@ services:
       context: ${PROJECT_ROOT}
       dockerfile_inline: |
         FROM golang:1.26.1-alpine
-        RUN apk add --no-cache git
+        RUN apk add --no-cache git openssh-client
+        RUN mkdir -p -m 0700 /root/.ssh && \
+            ssh-keyscan github.com >> /root/.ssh/known_hosts
+        RUN git config --global \
+            url."git@github.com:".insteadOf "https://github.com/"
         RUN go install github.com/swaggo/swag/cmd/swag@v1.16.6
         WORKDIR /code
         ENTRYPOINT ["swag"]
+
+    environment:
+      GOPRIVATE: github.com/diekinari/budget
+      SSH_AUTH_SOCK: /ssh-agent
+
     volumes:
       - ${PROJECT_ROOT}:/code
+      - ${SSH_AUTH_SOCK:-/dev/null}:/ssh-agent

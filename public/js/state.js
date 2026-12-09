@@ -5,18 +5,7 @@ function readThemeFromStorage() {
   return Object.values(THEMES).includes(savedTheme) ? savedTheme : THEMES.light;
 }
 
-function readCategoryLimitMap() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.categoryLimitMap) || "{}");
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
 
-function writeCategoryLimitMap(map) {
-  localStorage.setItem(STORAGE_KEYS.categoryLimitMap, JSON.stringify(map));
-}
 
 export const state = {
   userId: null,
@@ -24,9 +13,7 @@ export const state = {
   theme: readThemeFromStorage(),
   categories: [],
   transactions: [],
-  limits: [],
   stats: null,
-  categoryLimitMap: readCategoryLimitMap(),
   filters: {
     transactions: {},
     stats: {},
@@ -72,53 +59,16 @@ export function getCategoryUserId(category) {
   return category?.user_id ?? category?.userId ?? category?.UserID ?? category?.UserId;
 }
 
-export function getCategoryLimitId(category) {
-  const categoryId = getCategoryId(category);
-  const backendValue = category?.limit_id
-    ?? category?.limitId
-    ?? category?.LimitID
-    ?? category?.LimitId
-    ?? category?.budget_limit_id
-    ?? category?.budgetLimitId
-    ?? category?.limit?.id
-    ?? category?.Limit?.ID;
 
-  return backendValue ?? state.categoryLimitMap[String(categoryId)];
-}
 
-export function setCategoryLimitId(categoryId, limitId) {
-  if (!categoryId) return;
-  const key = String(categoryId);
-
-  if (limitId === undefined || limitId === null || limitId === "") {
-    delete state.categoryLimitMap[key];
-  } else {
-    state.categoryLimitMap[key] = Number(limitId);
-  }
-
-  writeCategoryLimitMap(state.categoryLimitMap);
-}
-
-export function getCategoryByLimitId(limitId) {
-  return state.categories.find((category) => Number(getCategoryLimitId(category)) === Number(limitId));
-}
 
 export function getCategoryName(categoryId) {
   const category = state.categories.find((item) => Number(getCategoryId(item)) === Number(categoryId));
   return getCategoryTitle(category) ?? (categoryId ? `Категория #${categoryId}` : "—");
 }
 
-export function getLimitId(limit) {
-  return limit?.id ?? limit?.ID ?? limit?.Id;
-}
 
-export function getLimitAmount(limit) {
-  return limit?.amount_limit ?? limit?.amountLimit ?? limit?.AmountLimit ?? limit?.Amount_Limit;
-}
 
-export function getLimitDuration(limit) {
-  return limit?.duration ?? limit?.Duration;
-}
 
 export function getUserId(user) {
   return user?.id ?? user?.ID ?? user?.Id;
