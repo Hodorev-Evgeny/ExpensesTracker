@@ -1,4 +1,4 @@
-import { usersApi } from "./api.js?v=11";
+import { usersApi } from "./api.js?v=14";
 
 import {
   applySavedTheme,
@@ -6,9 +6,9 @@ import {
   getFormData,
   redirectToApp,
   showAuthMessage,
-} from "./auth.js?v=11";
+} from "./auth.js?v=14";
 
-import { assertRequiredString } from "./validators.js?v=11";
+import { assertRequiredString } from "./validators.js?v=14";
 
 applySavedTheme();
 

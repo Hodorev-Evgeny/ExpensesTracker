@@ -1,4 +1,4 @@
-import { API_BASE } from "./config.js?v=11";
+import { API_BASE } from "./config.js?v=14";
 
 function buildUrl(path, query = {}) {
   const url = new URL(`${API_BASE}${path}`, window.location.origin);
@@ -23,6 +23,7 @@ function normalizeArray(payload) {
     payload.list,
     payload.transactions,
     payload.categories,
+    payload.budgets,
     payload.users,
   ];
 
@@ -52,12 +53,10 @@ function parseResponseBody(text, response) {
     console.error("Backend вернул невалидный JSON");
     console.error("URL:", response.url);
     console.error("STATUS:", response.status);
-    console.error("BODY:", text);
 
-    throw new Error("Backend вернул невалидный JSON. Подробности в Console.");
+    throw new Error("Не удалось прочитать ответ сервера.");
   }
 }
-
 
 async function request(path, options = {}) {
   const { query, body, headers, ...fetchOptions } = options;
@@ -70,6 +69,8 @@ async function request(path, options = {}) {
       ...headers,
     },
     body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => {
+    throw new Error("Сервер недоступен. Проверьте подключение и повторите попытку.");
   });
 
   if (response.redirected && !response.url.includes(API_BASE)) {
@@ -83,8 +84,14 @@ async function request(path, options = {}) {
   const payload = parseResponseBody(text, response);
 
   if (!response.ok) {
-    if (response.status === 401 || response.status === 403) {
+    if (path === "/users/login" && response.status === 401) throw new Error("Проверьте почту и пароль.");
+    if (!path.startsWith("/users/") && (response.status === 401 || response.status === 403)) {
       window.location.href = "/login";
+    }
+    if (path.startsWith("/budget")) {
+      if (response.status === 409) throw new Error("Бюджет для этой категории и периода уже существует.");
+      if (response.status >= 500)
+        throw new Error("Сервис бюджетов временно недоступен. Повторите попытку позже.");
     }
     throw new Error(getErrorMessage(payload, `Ошибка запроса: ${response.status}`));
   }
@@ -93,6 +100,9 @@ async function request(path, options = {}) {
 }
 
 export const usersApi = {
+  logout() {
+    return request("/users/logout", { method: "POST" });
+  },
   async list(query = {}) {
     return normalizeArray(await request("/users", { query }));
   },
@@ -128,7 +138,6 @@ export const usersApi = {
     });
   },
 };
-
 
 export const categoriesApi = {
   async list() {
@@ -190,9 +199,41 @@ export const transactionsApi = {
   },
 };
 
+export const budgetsApi = {
+  async status(id) {
+    return (await request("/budget/status", { query: { id } })).status;
+  },
+  async list(query = {}) {
+    return normalizeArray(await request("/budget", { query }));
+  },
+
+  async create(data) {
+    return request("/budget", {
+      method: "POST",
+      body: data,
+    });
+  },
+
+  async get(id) {
+    return request(`/budget/${encodeURIComponent(id)}`);
+  },
+
+  async update(id, data) {
+    return request(`/budget/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: data,
+    });
+  },
+
+  async delete(id) {
+    return request(`/budget/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+};
 
 export const statsApi = {
-  async get() {
-    return request("/static");
-  }
+  async get(query = {}) {
+    return request("/static", { query });
+  },
 };

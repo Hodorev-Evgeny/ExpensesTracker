@@ -1,11 +1,9 @@
-import { STORAGE_KEYS, THEMES } from "./config.js?v=11";
+import { STORAGE_KEYS, THEMES } from "./config.js?v=14";
 
 function readThemeFromStorage() {
   const savedTheme = localStorage.getItem(STORAGE_KEYS.theme);
   return Object.values(THEMES).includes(savedTheme) ? savedTheme : THEMES.light;
 }
-
-
 
 export const state = {
   userId: null,
@@ -13,6 +11,7 @@ export const state = {
   theme: readThemeFromStorage(),
   categories: [],
   transactions: [],
+  budgets: [],
   stats: null,
   filters: {
     transactions: {},
@@ -46,29 +45,25 @@ export function getCategoryId(category) {
 }
 
 export function getCategoryTitle(category) {
-  return category?.category_name
-    ?? category?.categoryName
-    ?? category?.CategoryName
-    ?? category?.title
-    ?? category?.Title
-    ?? category?.name
-    ?? category?.Name;
+  return (
+    category?.category_name ??
+    category?.categoryName ??
+    category?.CategoryName ??
+    category?.title ??
+    category?.Title ??
+    category?.name ??
+    category?.Name
+  );
 }
 
 export function getCategoryUserId(category) {
   return category?.user_id ?? category?.userId ?? category?.UserID ?? category?.UserId;
 }
 
-
-
-
 export function getCategoryName(categoryId) {
   const category = state.categories.find((item) => Number(getCategoryId(item)) === Number(categoryId));
   return getCategoryTitle(category) ?? (categoryId ? `Категория #${categoryId}` : "—");
 }
-
-
-
 
 export function getUserId(user) {
   return user?.id ?? user?.ID ?? user?.Id;

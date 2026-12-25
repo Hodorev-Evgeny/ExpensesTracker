@@ -1,4 +1,4 @@
-import { usersApi } from "./api.js?v=11";
+import { usersApi } from "./api.js?v=14";
 import {
   applySavedTheme,
   clearAuthMessage,
@@ -7,8 +7,8 @@ import {
   redirectToApp,
   saveCurrentUserId,
   showAuthMessage,
-} from "./auth.js?v=11";
-import { validateUserPayload } from "./validators.js?v=11";
+} from "./auth.js?v=14";
+import { validateUserPayload } from "./validators.js?v=14";
 
 applySavedTheme();
 

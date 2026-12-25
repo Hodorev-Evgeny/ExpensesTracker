@@ -52,27 +52,14 @@ export function dateInputToRFC3339(value, endOfDay = false) {
     throw new Error("Фильтр даты заполнен некорректно");
   }
 
-  const date = new Date(
-    year,
-    month - 1,
-    day,
-    endOfDay ? 23 : 0,
-    endOfDay ? 59 : 0,
-    endOfDay ? 59 : 0,
-    endOfDay ? 999 : 0,
-  );
+  // Go uses an exclusive upper bound. Advance by one local calendar day.
+  const date = new Date(year, month - 1, day + Number(endOfDay));
 
   if (Number.isNaN(date.getTime())) {
     throw new Error("Фильтр даты заполнен некорректно");
   }
 
   return date.toISOString();
-}
-
-export function dateInputToUnixSeconds(value, endOfDay = false) {
-  const rfc3339 = dateInputToRFC3339(value, endOfDay);
-  if (!rfc3339) return undefined;
-  return Math.floor(new Date(rfc3339).getTime() / 1000);
 }
 
 export function toLocalDateTimeInputValue(value) {
