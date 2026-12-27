@@ -58,5 +58,6 @@ func ToDomainPatch(patch TransactionPatchRequest) core_domain.PatchTransaction {
 		patch.CategoryID.ToDomain(),
 		patch.TypeTransaction.ToDomain(),
 		patch.Comments.ToDomain(),
+		patch.Date.ToDomain(),
 	)
 }

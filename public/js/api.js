@@ -23,7 +23,6 @@ function normalizeArray(payload) {
     payload.list,
     payload.transactions,
     payload.categories,
-    payload.limits,
     payload.users,
   ];
 
@@ -191,35 +190,6 @@ export const transactionsApi = {
   },
 };
 
-export const limitsApi = {
-  async list(query = {}) {
-    return normalizeArray(await request("/limit", { query }));
-  },
-
-  async create(data) {
-    return request("/limit", {
-      method: "POST",
-      body: data,
-    });
-  },
-
-  async get(id) {
-    return request(`/limit/${id}`);
-  },
-
-  async update(id, data) {
-    return request(`/limit/${id}`, {
-      method: "PATCH",
-      body: data,
-    });
-  },
-
-  async delete(id) {
-    return request(`/limit/${id}`, {
-      method: "DELETE",
-    });
-  },
-};
 
 export const statsApi = {
   async get() {

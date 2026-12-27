@@ -4,27 +4,26 @@ import core_domain "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/doma
 
 type CategoryDTO struct {
 	CategoryName string `json:"category_name" validate:"required,min=3,max=20" example:"Medicine"`
-	Limit_id     *int   `json:"limit_id" example:"1"`
 }
 
 type CategoryResponse struct {
 	ID           int    `json:"id" example:"4"`
 	CategoryName string `json:"category_name" example:"Medicine"`
-	Limit_id     *int   `json:"limit_id" example:"1"`
 }
 
 func DomainFromResponse(category core_domain.Category) CategoryResponse {
 	return CategoryResponse{
 		ID:           category.ID,
 		CategoryName: category.Name,
-		Limit_id:     category.Limit_id,
 	}
 }
 
-func CategoryDTOFromDomain(userID int, category CategoryRequest) core_domain.Category {
+func CategoryDTOFromDomain(
+	userID int,
+	category CategoryRequest,
+) core_domain.Category {
 	return core_domain.CreateUninitializedCategory(
 		category.CategoryName,
 		userID,
-		category.Limit_id,
 	)
 }

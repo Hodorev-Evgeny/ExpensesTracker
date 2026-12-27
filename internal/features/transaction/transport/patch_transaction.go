@@ -3,6 +3,7 @@ package transactiontransport
 import (
 	"fmt"
 	"net/http"
+	"time"
 
 	core_domain "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/domain"
 	core_errors "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/errors"
@@ -13,10 +14,11 @@ import (
 )
 
 type TransactionPatchRequest struct {
-	Sum             core_http_types.Nullable[int]    `json:"sum" swaggertype:"integer" example:"1023"`
-	CategoryID      core_http_types.Nullable[int]    `json:"categoryId" swaggertype:"integer" example:"1"`
-	TypeTransaction core_http_types.Nullable[string] `json:"typeTransaction" swaggertype:"string" example:"Expenditure/Income"`
-	Comments        core_http_types.Nullable[string] `json:"comments" swaggertype:"string" example:"comment"`
+	Sum             core_http_types.Nullable[int]       `json:"sum" swaggertype:"integer" example:"1023"`
+	CategoryID      core_http_types.Nullable[int]       `json:"categoryId" swaggertype:"integer" example:"1"`
+	TypeTransaction core_http_types.Nullable[string]    `json:"typeTransaction" swaggertype:"string" example:"Expenditure/Income"`
+	Comments        core_http_types.Nullable[string]    `json:"comments" swaggertype:"string" example:"comment"`
+	Date            core_http_types.Nullable[time.Time] `json:"date" swaggertype:"string" example:"2026-12-07T12:30:00Z"`
 }
 
 // PatchTransaction		godoc

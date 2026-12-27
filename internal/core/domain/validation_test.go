@@ -426,22 +426,11 @@ func TestCategoryValidate(t *testing.T) {
 		{
 			"Test category without limit",
 			&Category{
-				ID:       2,
-				Name:     "Food",
-				User_ID:  1,
-				Limit_id: nil,
+				ID:      2,
+				Name:    "Food",
+				User_ID: 1,
 			},
 			nil,
-		},
-		{
-			"Test incorrect limit id in category",
-			&Category{
-				ID:       2,
-				Name:     "Food",
-				User_ID:  1,
-				Limit_id: new(int),
-			},
-			core_errors.ErrBadRequest,
 		},
 	}
 
@@ -599,55 +588,6 @@ func TestNewStatic(t *testing.T) {
 	}
 }
 
-func TestLimitValidation(t *testing.T) {
-	testCase := []DataTest{
-		{
-			"Test valid limit",
-			&Limit{
-				ID:          1,
-				Duration:    time.Now().AddDate(0, 1, 0),
-				AmountLimit: 10000,
-			},
-			nil,
-		},
-		{
-			"Test zero duration in limit",
-			&Limit{
-				ID:          1,
-				Duration:    time.Time{},
-				AmountLimit: 10000,
-			},
-			core_errors.ErrBadRequest,
-		},
-		{
-			"Test negative amount in limit",
-			&Limit{
-				ID:          1,
-				Duration:    time.Now().AddDate(0, 1, 0),
-				AmountLimit: -10000,
-			},
-			core_errors.ErrBadRequest,
-		},
-		{
-			"Test zero amount in limit",
-			&Limit{
-				ID:          1,
-				Duration:    time.Now().AddDate(0, 1, 0),
-				AmountLimit: 0,
-			},
-			core_errors.ErrBadRequest,
-		},
-	}
-
-	for i, transact := range testCase {
-		err := transact.item.Validate()
-		if !errors.Is(err, transact.expected) {
-			t.Log("Name: ", transact.name)
-			t.Errorf("Test validation failed for limit %d want: %d expected: %d", i, transact.expected, err)
-		}
-	}
-}
-
 func TestPatchUser(t *testing.T) {
 	testCase := []DataTest{
 		{
@@ -797,58 +737,6 @@ func TestPatchTransactions(t *testing.T) {
 	}
 }
 
-func TestPatchLimits(t *testing.T) {
-	testCase := []DataTest{
-		{
-			name: "Update limit duration",
-			item: &PatchLimit{
-				Duration: Nullable[time.Time]{Value: new(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)), Set: true},
-			},
-			expected: nil,
-		},
-		{
-			name: "Update limit amount",
-			item: &PatchLimit{
-				Amount_limit: Nullable[int]{Value: new(10000), Set: true},
-			},
-			expected: nil,
-		},
-		{
-			name: "Update all limit fields",
-			item: &PatchLimit{
-				Duration:     Nullable[time.Time]{Value: new(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)), Set: true},
-				Amount_limit: Nullable[int]{Value: new(20000), Set: true},
-			},
-			expected: nil,
-		},
-		{
-			name:     "Empty limit patch",
-			item:     &PatchLimit{},
-			expected: nil,
-		},
-		{
-			name: "Update limit amount is not correct",
-			item: &PatchLimit{
-				Amount_limit: Nullable[int]{Value: new(-124), Set: true},
-			},
-			expected: core_errors.ErrValidation,
-		},
-	}
-
-	for i, transact := range testCase {
-		val := Limit{
-			ID:          1,
-			Duration:    time.Now().AddDate(0, 1, 0),
-			AmountLimit: 10000,
-		}
-		err := val.ApplyPatch(*transact.item.(*PatchLimit))
-		if !errors.Is(err, transact.expected) {
-			t.Log("Name: ", transact.name)
-			t.Errorf("Test apply patch failed for limit %d want: %d expected: %d", i, transact.expected, err)
-		}
-	}
-}
-
 func TestPatchCategory(t *testing.T) {
 	testCase := []DataTest{
 		{
@@ -859,17 +747,9 @@ func TestPatchCategory(t *testing.T) {
 			expected: nil,
 		},
 		{
-			name: "Update category limit",
-			item: &CategoryUpdate{
-				Limit_id: Nullable[int]{Value: new(2), Set: true},
-			},
-			expected: nil,
-		},
-		{
 			name: "Update all category fields",
 			item: &CategoryUpdate{
-				Name:     Nullable[string]{Value: new("product"), Set: true},
-				Limit_id: Nullable[int]{Value: new(3), Set: true},
+				Name: Nullable[string]{Value: new("product"), Set: true},
 			},
 			expected: nil,
 		},

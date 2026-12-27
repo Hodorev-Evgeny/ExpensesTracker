@@ -1,10 +1,24 @@
+# syntax=docker/dockerfile:1
+
 FROM golang:1.26.2-bookworm AS builder
 
 WORKDIR /app
 
+ENV GOPRIVATE=github.com/diekinari/budget
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends git openssh-client && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p -m 0700 /root/.ssh && \
+    ssh-keyscan github.com >> /root/.ssh/known_hosts
+
+RUN git config --global \
+    url."git@github.com:".insteadOf "https://github.com/"
+
 COPY go.mod go.sum ./
 
-RUN go mod download
+RUN --mount=type=ssh,required=true go mod download
 
 COPY . .
 

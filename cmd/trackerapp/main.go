@@ -15,14 +15,14 @@ import (
 	redispool "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/repository/redis/pool/goredis"
 	middleware "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/transport/http/middleware"
 	httpserver "github.com/Hodorev-Evgeny/ExpensesTracker/internal/core/transport/server"
+	budgetrepository "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/budget/repository/grpc"
+	budgetservice "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/budget/service"
+	budgettransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/budget/transport"
 	categoryrepo "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/category/repository"
 	categoryservice "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/category/service"
 	categorytransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/category/transport/http"
 	healthrepo "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/health/repository"
 	healthtransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/health/transport"
-	limitrepo "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/limit/repository"
-	limitservice "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/limit/service"
-	limittransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/limit/transport"
 	statsrepo "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/static/repository"
 	statsservice "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/static/service"
 	statstransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/static/transport"
@@ -36,6 +36,7 @@ import (
 	webfiles "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/web/repository/file_system"
 	webservice "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/web/service"
 	webtransport "github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/web/transport"
+	"github.com/Hodorev-Evgeny/ExpensesTracker/internal/infrastructure/grpcclient"
 	"go.uber.org/zap"
 
 	_ "github.com/Hodorev-Evgeny/ExpensesTracker/docs"
@@ -63,6 +64,7 @@ func main() {
 		os.Exit(1)
 	}
 	defer logger.Close()
+	zap.ReplaceGlobals(logger.Logger)
 
 	logger.Debug("starting expenses app")
 
@@ -94,6 +96,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	budgetConf := grpcclient.MustGetBudgetConfig()
+	budgetClient, err := grpcclient.NewClientBudget(budgetConf)
+	if err != nil {
+		logger.Error("error initializing budget client", zap.Error(err))
+		os.Exit(1)
+	}
+
 	userRedis := userredis.NewRepositoryRedis(redisClient)
 
 	logger.Debug("starting initialization user service")
@@ -106,21 +115,16 @@ func main() {
 	userRouters := userTransporthttp.Routers()
 
 	categoryRepository := categoryrepo.NewCategoryRepository(pool)
-	categoryService := categoryservice.NewCategoryService(categoryRepository)
+	categoryService := categoryservice.NewCategoryService(categoryRepository, budgetClient)
 	categoryTransport := categorytransport.NewCategoryHTTPHandler(categoryService)
 	categoryRouters := categoryTransport.Routes()
 
 	transactionRepository := transactionrepo.NewTransactionRepository(pool)
-	transactionService := transactionservice.NewTransactionService(transactionRepository)
+	transactionService := transactionservice.NewTransactionService(transactionRepository, budgetClient)
 	transactionTransport := transactiontransport.NewTransactionHTTPHandler(transactionService)
 	transactionRouters := transactionTransport.Router()
 
-	limitRepository := limitrepo.NewLimitRepository(pool)
-	limitService := limitservice.NewLimitService(limitRepository)
-	limitTransport := limittransport.NewLimitHTTPHandler(limitService)
-	limitRouters := limitTransport.Router()
-
-	staticRepository := statsrepo.NewStaticRepository(pool)
+	staticRepository := statsrepo.NewStaticRepository(pool, budgetClient)
 	staticService := statsservice.NewStaticService(staticRepository)
 	staticTransport := statstransport.NewStaticHTTPHandler(staticService)
 	staticRouters := staticTransport.Router()
@@ -134,13 +138,18 @@ func main() {
 	healthTransport := healthtransport.NewHealthTransport(healthRepository)
 	healthRouters := healthTransport.Router()
 
+	budgetRepository := budgetrepository.NewBudgetRepository(budgetClient)
+	budgetService := budgetservice.NewBudgetService(budgetRepository, categoryRepository)
+	budgetTransport := budgettransport.NewBudgetTransport(budgetService)
+	budgetRouters := budgetTransport.Router()
+
 	apiVersionRouter := httpserver.NewAPIVersionRouter(httpserver.ApiVersion1)
 	apiVersionRouter.RegisterAPIRoutes(userRouters...)
 	apiVersionRouter.RegisterAPIRoutes(categoryRouters...)
 	apiVersionRouter.RegisterAPIRoutes(transactionRouters...)
-	apiVersionRouter.RegisterAPIRoutes(limitRouters...)
 	apiVersionRouter.RegisterAPIRoutes(staticRouters...)
 	apiVersionRouter.RegisterAPIRoutes(healthRouters...)
+	apiVersionRouter.RegisterAPIRoutes(budgetRouters...)
 
 	httpServer := httpserver.NewServer(
 		serverConfig,

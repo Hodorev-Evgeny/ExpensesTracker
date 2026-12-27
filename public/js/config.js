@@ -2,7 +2,6 @@ export const API_BASE = window.APP_CONFIG?.API_BASE ?? "/api/v1";
 
 export const STORAGE_KEYS = {
   theme: "expensesTrackerTheme",
-  categoryLimitMap: "expensesTrackerCategoryLimitMap",
   currentUserId: "expensesTrackerCurrentUserId",
 };
 

@@ -13,41 +13,45 @@ import (
 func (r *CategoryRepository) RenameCategory(
 	ctx context.Context,
 	id int,
-	userId int,
+	userID int,
 	category core_domain.Category,
 ) (core_domain.Category, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.pool.GetTimeout())
 	defer cancel()
 
 	query := `
-		UPDATE trackerapp.categories 
-		SET title=$1::text, limit_id=$2::integer
-		WHERE id=$3::integer
-		  AND user_id = $4::integer
-		  AND ($2::integer IS NULL OR EXISTS (
-			  SELECT 1 
-			  FROM trackerapp.spending_limit 
-			  WHERE id = $2::integer AND user_id = $4::integer
-		))
-		RETURNING id, title, user_id, limit_id;`
+		UPDATE trackerapp.categories
+		SET title = $1
+		WHERE id = $2 AND user_id = $3
+		RETURNING id, title, user_id;
+	`
 
-	row := r.pool.QueryRow(ctx, query, category.Name, category.Limit_id, id, userId)
+	row := r.pool.QueryRow(
+		ctx,
+		query,
+		category.Name,
+		id,
+		userID,
+	)
 
 	var categoryUpdated core_domain.Category
+
 	err := row.Scan(
 		&categoryUpdated.ID,
 		&categoryUpdated.Name,
 		&categoryUpdated.User_ID,
-		&categoryUpdated.Limit_id,
 	)
 	if err != nil {
-		if errors.Is(err, core_repository_pool.ErrViolationKey) {
-			return core_domain.Category{}, fmt.Errorf("this limit not in database: %w", core_errors.ErrBadRequest)
-		}
 		if errors.Is(err, core_repository_pool.ErrNoRows) {
-			return core_domain.Category{}, fmt.Errorf("limit not found in database: %w", core_errors.ErrNotFound)
+			return core_domain.Category{}, fmt.Errorf(
+				"category not found: %w",
+				core_errors.ErrNotFound,
+			)
 		}
-		return core_domain.Category{}, err
+
+		return core_domain.Category{}, fmt.Errorf(
+			"rename category: %w", err,
+		)
 	}
 
 	return categoryUpdated, nil

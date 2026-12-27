@@ -79,6 +79,10 @@ func (h *HandlerResponse) ErrorResponse(err error, msg string) {
 		statusCode = http.StatusConflict
 		logfunc = h.log.Warn
 
+	case errors.Is(err, core_errors.ErrTimeout):
+		statusCode = http.StatusGatewayTimeout
+		logfunc = h.log.Warn
+
 	default:
 		statusCode = http.StatusInternalServerError
 		logfunc = h.log.Error

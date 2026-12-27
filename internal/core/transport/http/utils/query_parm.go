@@ -38,3 +38,13 @@ func GetDateQueryParm(r *http.Request, key string) (*time.Time, error) {
 
 	return &valueDate, nil
 }
+
+func GetStringQueryParm(r *http.Request, key string) (string, error) {
+	value := r.URL.Query().Get(key)
+
+	if value == "" {
+		return "", fmt.Errorf("invalid value for value %s: %w", key, core_errors.ErrValidation)
+	}
+
+	return value, nil
+}

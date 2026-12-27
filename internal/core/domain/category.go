@@ -7,20 +7,21 @@ import (
 )
 
 type Category struct {
-	ID       int
-	Name     string
-	User_ID  int
-	Limit_id *int
+	ID      int
+	Name    string
+	User_ID int
 }
 
 type CategoryUpdate struct {
-	Name     Nullable[string]
-	Limit_id Nullable[int]
+	Name Nullable[string]
 }
 
 func (u *CategoryUpdate) Validate() error {
 	if u.Name.Set && u.Name.Value == nil {
-		return fmt.Errorf("name cannot be nil")
+		return fmt.Errorf(
+			"name cannot be nil: %w",
+			core_errors.ErrBadRequest,
+		)
 	}
 
 	return nil
@@ -28,17 +29,17 @@ func (u *CategoryUpdate) Validate() error {
 
 func (c *Category) Validate() error {
 	if c.Name == "" {
-		return fmt.Errorf("name is required: %w", core_errors.ErrBadRequest)
+		return fmt.Errorf(
+			"name is required: %w",
+			core_errors.ErrBadRequest,
+		)
 	}
 
-	if c.User_ID == UninitializedID || c.User_ID <= 0 {
-		return fmt.Errorf("user_id is uninitialized: %w", core_errors.ErrBadRequest)
-	}
-
-	if c.Limit_id != nil {
-		if *c.Limit_id <= 0 {
-			return fmt.Errorf("limit_id is required: %w", core_errors.ErrBadRequest)
-		}
+	if c.User_ID <= 0 {
+		return fmt.Errorf(
+			"user_id is uninitialized: %w",
+			core_errors.ErrBadRequest,
+		)
 	}
 
 	return nil
@@ -55,43 +56,42 @@ func (c *Category) Update(data CategoryUpdate) error {
 		tmp.Name = *data.Name.Value
 	}
 
-	if data.Limit_id.Set {
-		tmp.Limit_id = data.Limit_id.Value
-	}
-
-	if tmp.Validate() != nil {
-		return fmt.Errorf("new category in invalid")
+	if err := tmp.Validate(); err != nil {
+		return fmt.Errorf("new category is invalid: %w", err)
 	}
 
 	*c = tmp
+
 	return nil
 }
 
 func NewCategory(
 	id int,
 	name string,
-	user_id int,
-	limit_id *int,
+	userID int,
 ) Category {
 	return Category{
-		ID:       id,
-		Name:     name,
-		User_ID:  user_id,
-		Limit_id: limit_id,
+		ID:      id,
+		Name:    name,
+		User_ID: userID,
 	}
 }
 
 func CreateUninitializedCategory(
 	name string,
-	user_id int,
-	limit_id *int,
+	userID int,
 ) Category {
-	return NewCategory(UninitializedID, name, user_id, limit_id)
+	return NewCategory(
+		UninitializedID,
+		name,
+		userID,
+	)
 }
 
-func RequestUpdateFromDomain(title Nullable[string], limit Nullable[int]) CategoryUpdate {
+func RequestUpdateFromDomain(
+	title Nullable[string],
+) CategoryUpdate {
 	return CategoryUpdate{
-		Name:     title,
-		Limit_id: limit,
+		Name: title,
 	}
 }

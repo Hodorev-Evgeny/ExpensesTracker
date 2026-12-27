@@ -13,10 +13,6 @@ packages:
     interfaces:
       CategoryRepository:
 
-  github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/limit/service:
-    interfaces:
-      LimitRepository:
-
   github.com/Hodorev-Evgeny/ExpensesTracker/internal/features/static/service:
     interfaces:
       StaticeRepository:
@@ -29,3 +25,11 @@ packages:
     interfaces:
       UserRepository:
       RedisRepository:
+
+  github.com/Hodorev-Evgeny/ExpensesTracker/internal/infrastructure/grpcclient:
+    config:
+      dir: "{{.ConfigDir}}/internal/features/transaction/service"
+      pkgname: transactionservice
+      filename: mocks_budget_service.go
+    interfaces:
+      BudgetService:
