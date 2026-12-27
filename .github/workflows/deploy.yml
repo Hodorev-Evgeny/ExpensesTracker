@@ -31,6 +31,15 @@ jobs:
     needs: [start]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
+    env:
+      KEY_SERVER: ${{ secrets.KEY_SERVER }}
+      PROJECT_ROOT: ${{ secrets.PROJECT_ROOT }}
+      WERF_REPO: ghcr.io/hodorev-evgeny/expenses-tracker
+      KUBE_NAMESPACE: default
+
+    concurrency:
+      group: expenses-tracker-deploy
+      cancel-in-progress: false
     steps:
       - name: Prepare SSH key
         env:
@@ -45,11 +54,45 @@ jobs:
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan -H ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts
-      - name: Deploy on server
+      - name: Sync repository
         run: |
-          ssh ${{secrets.KEY_SERVER}} "
-          cd ${{secrets.PROJECT_ROOT}} && \
-          git fetch origin master && \
-          git reset --hard origin/master && \
-          make tracker-deploy-stop && \
-          make tracker-deploy-run "
+          ssh "$KEY_SERVER" "
+            cd $(printf '%q' "$PROJECT_ROOT") &&
+            git fetch origin master &&
+            git reset --hard $GITHUB_SHA
+          "
+
+      - name: Update migrations ConfigMap
+        run: |
+          ssh "$KEY_SERVER" "
+            cd $(printf '%q' "$PROJECT_ROOT") &&
+            kubectl create configmap tracker-migrations \
+              --from-file=migrations/ \
+              -n $KUBE_NAMESPACE \
+              --dry-run=client -o yaml | kubectl apply -f -
+          "
+
+      - name: Build images
+        run: |
+          ssh "$KEY_SERVER" "
+            cd $(printf '%q' "$PROJECT_ROOT") &&
+            werf build --repo=$WERF_REPO
+          "
+
+      - name: Deploy to Kubernetes
+        run: |
+          ssh "$KEY_SERVER" "
+            cd $(printf '%q' "$PROJECT_ROOT") &&
+            werf converge \
+              --repo=$WERF_REPO \
+              --namespace=$KUBE_NAMESPACE \
+              --require-built-images
+          "
+
+      - name: Verify deployment
+        run: |
+          ssh "$KEY_SERVER" "
+            kubectl rollout status deployment/expenses-tracker-app \
+              -n $KUBE_NAMESPACE --timeout=300s &&
+            kubectl get pods,jobs -n $KUBE_NAMESPACE
+          "
