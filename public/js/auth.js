@@ -1,4 +1,4 @@
-import { STORAGE_KEYS, THEMES } from "./config.js?v=11";
+import { STORAGE_KEYS, THEMES } from "./config.js?v=14";
 
 export function applySavedTheme() {
   const savedTheme = localStorage.getItem(STORAGE_KEYS.theme);

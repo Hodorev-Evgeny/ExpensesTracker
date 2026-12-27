@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 260" preserveAspectRatio="xMaxYMid slice">
+<style>g.scene{display:none}g.scene:target{display:inline}</style>
+<defs>
+ <linearGradient id="sunrise" x2="1" y2=".5"><stop stop-color="#6e4038"/><stop offset=".54" stop-color="#aa6046"/><stop offset="1" stop-color="#f8c892"/></linearGradient>
+ <linearGradient id="twilight" x2=".95" y2=".4"><stop stop-color="#263243"/><stop offset=".7" stop-color="#475978"/><stop offset="1" stop-color="#99899b"/></linearGradient>
+ <linearGradient id="fog" x2="1" y2=".4"><stop stop-color="#354943"/><stop offset=".6" stop-color="#68786d"/><stop offset="1" stop-color="#c1bc9e"/></linearGradient>
+ <linearGradient id="shade"><stop stop-color="#182126" stop-opacity=".45"/><stop offset=".72" stop-color="#182126" stop-opacity="0"/></linearGradient>
+ <filter id="paper"><feTurbulence baseFrequency=".64" numOctaves="3"/></filter>
+ <path id="birds" d="M337 66q8-2 12 5 3-9 12-10m-38 19q6-2 10 3 2-6 7-7m99 5q6-2 10 3 2-6 7-7" stroke="#573d33" fill="none" stroke-width="2.5" stroke-linecap="round"/>
+ <path id="star" d="M0-5 1-1 5 0 1 1 0 5-1 1-5 0-1-1Z"/>
+</defs>
+<g id="night" class="scene">
+ <rect width="500" height="260" fill="url(#twilight)"/>
+ <g fill="#fbe8b6"><path d="M426 43a36 36 0 1 0 25 55 38 38 0 0 1-25-55"/>
+ <use href="#star" x="331" y="52"/><use href="#star" x="456" y="28"/><use href="#star" x="381" y="111"/><use href="#star" x="294" y="97"/>
+ <circle cx="374" cy="33" r="2"/><circle cx="320" cy="108" r="2"/><circle cx="470" cy="83" r="2"/><circle cx="355" cy="74" r="1.5"/></g>
+ <path fill="#45536a" d="M0 221 298 130 371 157 455 114 500 137V260H0Z"/>
+ <path fill="#303f56" d="M0 191Q216 126 316 179T500 146V260H0Z"/>
+ <path fill="#202e41" d="M0 222Q200 253 347 203T500 184V260H0Z"/>
+ <path fill="#293448" d="M397 193v-30l22-18 25 17v21z"/><path fill="#182433" d="M388 166l31-27 34 25-8 3-26-18-25 21z"/>
+ <path fill="#ffd38d" d="M408 168h7v10h-7zm11 0h7v10h-7z"/>
+</g>
+<g id="dawn" class="scene">
+ <rect width="500" height="260" fill="url(#sunrise)"/>
+ <circle cx="406" cy="139" r="51" fill="#ffe4a8"/>
+ <use href="#birds"/>
+ <path fill="#c47b57" d="M0 186Q212 73 339 144T500 100V260H0Z"/>
+ <path fill="#9c5744" d="M0 180Q174 226 316 182T500 153V260H0Z"/>
+ <path fill="#6c4037" d="M0 149Q200 129 348 208T500 182V260H0Z"/>
+ <path fill="#493631" d="M293 260Q402 191 500 202V260Z"/>
+</g>
+<g id="quiet" class="scene">
+ <rect width="500" height="260" fill="url(#fog)"/>
+ <circle cx="413" cy="87" r="37" fill="#f5eace" opacity=".8"/>
+ <path d="M313 90h95m-45 8h85m-32 19h77" stroke="#fff4d8" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+ <path fill="#738676" d="M0 200L250 110 348 153 397 132 441 158 500 106V260H0Z"/>
+ <path fill="#47665e" d="M0 135Q255 130 341 167T500 150V260H0Z"/>
+ <path fill="#80958b" d="M265 185H500V260H160Z"/>
+ <path stroke="#e8dcc0" stroke-width="3" stroke-linecap="round" d="M374 192h49m-38 7h65m-57 9h19" opacity=".7"/>
+ <path fill="#324d44" d="M0 167Q200 152 329 212T500 215V260H0Z"/>
+</g>
+<rect width="500" height="260" fill="url(#shade)"/>
+<rect width="500" height="260" filter="url(#paper)" opacity=".12"/>
+</svg>

@@ -1,24 +1,24 @@
-import { categoriesApi, statsApi, transactionsApi, usersApi } from "./api.js?v=11";
-import { DEFAULT_PAGE_SIZE } from "./config.js?v=11";
+import { setupCalendars, syncCalendar } from "./calendar.js";
+import { loadBudgets, renderBudgetSummary, fillBudgetForm, saveBudget } from "./budgets.js";
+import { categoriesApi, budgetsApi, statsApi, transactionsApi, usersApi } from "./api.js?v=14";
+import { DEFAULT_PAGE_SIZE } from "./config.js?v=14";
 import {
   getCategoryId,
   getCategoryTitle,
-  getCategoryUserId,
   setCurrentUser,
   setTheme,
   state,
   toggleTheme,
-} from "./state.js?v=11";
+} from "./state.js?v=14";
 import {
-  assertDateTimeLocal,
   assertPositiveInteger,
   assertTransactionType,
-  dateInputToUnixSeconds,
-  nowToLocalDateTimeInputValue,
+  dateInputToRFC3339,
   toApiDateTime,
+  toLocalDateTimeInputValue,
   validateCategoryName,
   validateUserPatchPayload,
-} from "./validators.js?v=11";
+} from "./validators.js?v=14";
 import {
   $,
   $$,
@@ -32,525 +32,329 @@ import {
   renderUsers,
   resetCategoryForm,
   resetTransactionForm,
-  resetUserForm,
   setLoading,
   showToast,
   updateThemeButton,
-} from "./render.js?v=11";
+} from "./render.js?v=14";
 
+import { mountIcons } from "./icons.js";
+import { getFormData, clearCurrentUserId } from "./auth.js?v=14";
 
-function getFormData(form) {
-  return Object.fromEntries(new FormData(form).entries());
+function activateTab(key) {
+  $("dialog[open]")?.close();
+  $(".toast-success")?.remove();
+  for (const tab of $$(".tab")) {
+    const active = tab.dataset.tab === key;
+    tab.classList.toggle("is-active", active);
+    if (active) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  for (const page of $$(".page")) page.classList.toggle("is-active", page.id === key);
+  window.scrollTo(0, 0);
 }
 
-function onlyFilled(object) {
-  return Object.fromEntries(
-      Object.entries(object).filter(([, value]) => value !== undefined && value !== null && value !== ""),
+function dateRange({ from, to, category_id }) {
+  if (from && to && from > to) throw new Error("Дата начала позже даты окончания");
+  return { from: dateInputToRFC3339(from), to: dateInputToRFC3339(to, true), category_id };
+}
+
+function matchingRows(filters) {
+  const { from, to, category_id } = dateRange(filters);
+  const min = Date.parse(from),
+    max = Date.parse(to);
+  const needle = filters.comment?.trim().toLowerCase();
+  return state.transactions.filter(
+    (item) =>
+      (!category_id || item.category_id === Number(category_id)) &&
+      (!from || Date.parse(item.date) >= min) &&
+      (!to || Date.parse(item.date) < max) &&
+      (!filters.type || item.type === filters.type) &&
+      (!filters.sum || item.sum >= Number(filters.sum)) &&
+      (!needle || item.comments?.toLowerCase().includes(needle)),
   );
 }
 
-function getEntityId(entity) {
-  return entity?.id ?? entity?.ID ?? entity?.Id;
-}
-
-function getTransactionCategoryId(transaction) {
-  return transaction?.category_id ?? transaction?.categoryId ?? transaction?.CategoryID ?? transaction?.CategoryId;
-}
-
-function getTransactionType(transaction) {
-  return transaction?.type ?? transaction?.Type;
-}
-
-function getTransactionDate(transaction) {
-  return transaction?.date ?? transaction?.Date;
-}
-
-function getTransactionSum(transaction) {
-  return transaction?.sum ?? transaction?.Sum;
-}
-
-function getTransactionUserId(transaction) {
-  return transaction?.user_id ?? transaction?.userId ?? transaction?.UserID ?? transaction?.UserId;
-}
-
-function getTransactionComments(transaction) {
-  return transaction?.comments ?? transaction?.Comments ?? "";
-}
-
-function findCategoryById(categoryId) {
-  return state.categories.find((category) => Number(getCategoryId(category)) === Number(categoryId));
-}
-
-async function runSafely(action, successMessage) {
-  try {
-    await action();
-    if (successMessage) showToast(successMessage);
-  } catch (error) {
-    console.error(error);
-    showToast(error.message || "Произошла ошибка", "error");
+function showHistory(filters) {
+  const rows = matchingRows(filters);
+  const start = Number(filters.offset || 0);
+  state.filters.transactions = filters;
+  const size = Number(filters.limit || DEFAULT_PAGE_SIZE);
+  const end = Math.min(start + size, rows.length);
+  renderTransactions(rows.slice(start, end));
+  $(".pager").hidden = !start && end === rows.length;
+  $("#range").textContent = start >= end ? `Всего ${rows.length}` : `${start + 1}–${end} из ${rows.length}`;
+  $("#prev").disabled = !start;
+  $("#next").disabled = end === rows.length;
+  for (const [key, step] of [
+    ["prev", -size],
+    ["next", size],
+  ]) {
+    $("#" + key).onclick = () => {
+      showHistory({ ...filters, offset: Math.max(0, start + step) });
+      window.scrollTo(0, 0);
+    };
   }
+  $('[data-open="transactionFilter"]').classList.toggle(
+    "applied",
+    Object.entries(filters).some(([k, v]) => (k === "offset" ? Number(v) > 0 : k !== "limit" && v)),
+  );
 }
 
-function confirmAction({ title = "Подтвердите действие", text = "Вы уверены?" } = {}) {
-  const dialog = $("#confirmDialog");
-  const titleNode = $("#confirmTitle");
-  const textNode = $("#confirmText");
+async function loadStats(filters) {
+  const stats = await statsApi.get(dateRange(filters));
+  state.stats = stats;
+  state.filters.stats = filters;
+  renderStats(matchingRows(filters));
+  renderBudgetSummary(stats);
+}
 
-  if (!dialog || typeof dialog.showModal !== "function") {
-    return Promise.resolve(window.confirm(text));
+// The server orders by ascending ID. Page once before sorting by operation
+// date so the dashboard and local search share the same rows.
+async function historyRows() {
+  const rows = [];
+  const limit = 500;
+  while (true) {
+    const page = await transactionsApi.list({ limit, offset: rows.length });
+    rows.push(...page);
+    if (page.length < limit) break;
   }
-
-  titleNode.textContent = title;
-  textNode.textContent = text;
-
-  return new Promise((resolve) => {
-    dialog.addEventListener(
-        "close",
-        () => {
-          resolve(dialog.returnValue === "ok");
-        },
-        { once: true },
-    );
-
-    dialog.showModal();
-  });
+  return rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || b.id - a.id);
 }
 
-function activateTab(tabName) {
-  $$(".tab").forEach((tab) => {
-    tab.classList.toggle("is-active", tab.dataset.tab === tabName);
-  });
-
-  $$(".page").forEach((page) => {
-    page.classList.toggle("is-active", page.id === tabName);
-  });
-}
-
-function requireSessionUserId() {
-  if (!state.userId) {
-    throw new Error("Пользователь не определён. Войдите в аккаунт заново.");
-  }
-  return state.userId;
-}
-
-async function loadCurrentUser() {
+async function loadUser() {
   const user = await usersApi.get();
-  const userId = Number(getEntityId(user));
-
-  if (!Number.isSafeInteger(userId) || userId <= 0) {
-    throw new Error("Backend не вернул ID пользователя");
-  }
-
-  setCurrentUser(userId, user);
+  setCurrentUser(user.id, user);
   renderUsers();
-  fillUserForm(user);
 }
 
-function filterCurrentUserCategories(categories) {
-  const userId = state.userId;
-  return categories.filter((category) => {
-    const categoryUserId = getCategoryUserId(category);
-    return !categoryUserId || Number(categoryUserId) === Number(userId);
-  });
-}
-
-
-
-
-function prepareTransactionQuery(filterData = {}) {
-  return onlyFilled({
-    user_id: requireSessionUserId(),
-    category_id: filterData.category_id,
-    sum: filterData.sum,
-    from: dateInputToUnixSeconds(filterData.from),
-    to: dateInputToUnixSeconds(filterData.to, true),
-    limit: filterData.limit || DEFAULT_PAGE_SIZE,
-    offset: filterData.offset || 0,
-  });
-}
-
-function prepareStatsQuery(filterData = {}) {
-  return onlyFilled({
-    from: dateInputToUnixSeconds(filterData.from),
-    to: dateInputToUnixSeconds(filterData.to, true),
-    category_id: filterData.category_id,
-  });
-}
-
-function applyLocalTransactionFilters(transactions, filterData = {}) {
-  let filtered = Array.isArray(transactions) ? [...transactions] : [];
-
-  filtered = filtered.filter((item) => {
-    const itemUserId = getTransactionUserId(item);
-    return !itemUserId || Number(itemUserId) === Number(state.userId);
-  });
-
-  if (filterData.type) {
-    filtered = filtered.filter((item) => getTransactionType(item) === filterData.type);
-  }
-
-  if (filterData.category_id) {
-    filtered = filtered.filter((item) => Number(getTransactionCategoryId(item)) === Number(filterData.category_id));
-  }
-
-  if (filterData.sum) {
-    filtered = filtered.filter((item) => Number(getTransactionSum(item)) >= Number(filterData.sum));
-  }
-
-  if (filterData.from) {
-    const from = dateInputToUnixSeconds(filterData.from) * 1000;
-    filtered = filtered.filter((item) => {
-      const date = new Date(getTransactionDate(item)).getTime();
-      return !Number.isNaN(date) && date >= from;
-    });
-  }
-
-  if (filterData.to) {
-    const to = dateInputToUnixSeconds(filterData.to, true) * 1000;
-    filtered = filtered.filter((item) => {
-      const date = new Date(getTransactionDate(item)).getTime();
-      return !Number.isNaN(date) && date <= to;
-    });
-  }
-
-  if (filterData.comment) {
-    const needle = filterData.comment.trim().toLowerCase();
-    filtered = filtered.filter((item) => String(getTransactionComments(item)).toLowerCase().includes(needle));
-  }
-
-  filtered.sort((a, b) => {
-    const dateA = new Date(getTransactionDate(a) ?? 0).getTime();
-    const dateB = new Date(getTransactionDate(b) ?? 0).getTime();
-    return dateB - dateA;
-  });
-
-  const limit = Number(filterData.limit || DEFAULT_PAGE_SIZE);
-  const offset = Number(filterData.offset || 0);
-
-  return filtered.slice(offset, offset + limit);
-}
-
-async function loadCategories() {
-  const categories = await categoriesApi.list();
-  state.categories = filterCurrentUserCategories(categories);
-  renderCategories();
-  renderCategorySelects();
-}
-
-async function loadTransactions(filterData = state.filters.transactions) {
-  state.filters.transactions = {
-    limit: DEFAULT_PAGE_SIZE,
-    offset: 0,
-    ...filterData,
-  };
-
-  const query = prepareTransactionQuery(state.filters.transactions);
-  const transactions = await transactionsApi.list(query);
-
-  state.transactions = Array.isArray(transactions)
-      ? transactions
-      : transactions
-          ? [transactions]
-          : [];
-
-  const visibleTransactions = applyLocalTransactionFilters(state.transactions, state.filters.transactions);
-
-  renderTransactions(visibleTransactions);
-}
-
-async function loadStats(filterData = {}) {
-  state.filters.stats = { ...filterData };
-  state.stats = await statsApi.get(requireSessionUserId(), prepareStatsQuery(filterData));
-  renderStats();
-}
-
-
-
-
-async function reloadMainData() {
-  const app = $(".app");
-  setLoading(app, true);
-
+async function refresh() {
+  setLoading($(".app"), true);
   try {
-    await loadCurrentUser();
-    await loadCategories();
+    await loadUser();
+    const [categories, rows] = await Promise.all([categoriesApi.list(), historyRows()]);
+    state.categories = categories;
+    state.transactions = rows.filter((row) => row.user_id === state.userId);
 
-    const results = await Promise.allSettled([
-      loadTransactions(),
-      loadStats(getFormData($("#statsFilterForm"))),
-    ]);
+    renderCategorySelects();
+    renderCategories();
+    const history = { ...state.filters.transactions };
+    if (history.category_id && !categories.some((c) => getCategoryId(c) === Number(history.category_id)))
+      delete history.category_id;
+    showHistory(history);
 
-    results.forEach((result) => {
-      if (result.status === "rejected") {
-        console.error(result.reason);
-        showToast(result.reason?.message || "Часть данных не загрузилась", "warning");
-      }
-    });
-
+    const filters = { ...state.filters.stats };
+    if (filters.category_id && !categories.some((c) => getCategoryId(c) === Number(filters.category_id)))
+      delete filters.category_id;
+    try {
+      await loadStats(filters);
+      void loadBudgets(state.stats, filters.category_id);
+    } catch (error) {
+      void loadBudgets({}, true);
+      throw error;
+    }
+    $("#loadError").hidden = true;
   } catch (error) {
-    console.error(error);
-    renderUsers();
-    showToast(error.message || "Не удалось загрузить профиль", "error");
-    window.setTimeout(() => {
-      window.location.href = "/login";
-    }, 900);
+    $("#loadError").hidden = false;
+    showToast(error.message, "error");
   } finally {
-    setLoading(app, false);
+    setLoading($(".app"), false);
   }
 }
 
-function setupTabs() {
-  $$(".tab").forEach((tab) => {
-    tab.addEventListener("click", () => activateTab(tab.dataset.tab));
-  });
-}
-
-function setupTheme() {
-  setTheme(state.theme);
-  updateThemeButton();
-
-  $("#themeToggleBtn")?.addEventListener("click", () => {
-    toggleTheme();
-    updateThemeButton();
-  });
-}
-
-function setupStats() {
-  $("#statsFilterForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-    runSafely(() => loadStats(getFormData(event.currentTarget)), "Статистика обновлена");
-  });
-
-  $("#resetStatsFiltersBtn")?.addEventListener("click", () => {
-    const form = $("#statsFilterForm");
-    form.reset();
-    $("#statsFrom").value = "";
-    $("#statsTo").value = "";
-    $("#statsCategoryId").value = "";
-    runSafely(() => loadStats({}), "Фильтры статистики сброшены");
-  });
-}
-
-function setupTransactions() {
-  $("#transactionForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-
-    runSafely(async () => {
-      const form = event.currentTarget;
-      const data = getFormData(form);
-      const id = data.id;
-      const type = assertTransactionType(data.type);
-      const sum = assertPositiveInteger(data.sum, "Сумма");
-      const categoryId = assertPositiveInteger(data.category_id, "Категория");
-      assertDateTimeLocal(data.date, "Дата операции");
-
-      if (id) {
-        await transactionsApi.update(id, onlyFilled({
-          categoryId,
-          comments: data.comments?.trim() || "",
-          sum,
-          typeTransaction: type,
-        }));
-      } else {
-        await transactionsApi.create({
-          category_id: categoryId,
-          comments: data.comments?.trim() || "",
-          date: toApiDateTime(data.date),
-          sum,
-          type,
-          user_id: requireSessionUserId(),
-        });
-      }
-
-      resetTransactionForm();
-      await Promise.allSettled([
-        loadTransactions(),
-        loadStats(getFormData($("#statsFilterForm"))),
-      ]);
-    }, "Операция сохранена");
-  });
-
-  $("#transactionFilterForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-    runSafely(() => loadTransactions(getFormData(event.currentTarget)), "Фильтры применены");
-  });
-
-  $("#resetTransactionFiltersBtn").addEventListener("click", () => {
-    window.setTimeout(() => {
-      runSafely(() => loadTransactions({ limit: DEFAULT_PAGE_SIZE, offset: 0 }));
+async function saveTransaction(data) {
+  const categoryId = assertPositiveInteger(data.category_id, "Категория");
+  const sum = assertPositiveInteger(data.sum, "Сумма");
+  const type = assertTransactionType(data.type);
+  const comments = data.comments.trim();
+  if (!data.id && !comments) throw new Error("Введите комментарий к операции");
+  if (data.id) {
+    const original = state.transactions.find((row) => String(row.id) === data.id);
+    // Preserve seconds and the original offset when only the amount or comment changed.
+    const changedDate = data.date !== toLocalDateTimeInputValue(original.date);
+    await transactionsApi.update(data.id, {
+      categoryId,
+      sum,
+      typeTransaction: type,
+      comments,
+      ...(changedDate ? { date: toApiDateTime(data.date) } : {}),
     });
-  });
-
-  $("#reloadTransactionsBtn").addEventListener("click", () => {
-    runSafely(() => loadTransactions(), "Операции обновлены");
-  });
-
-  $("#resetTransactionFormBtn").addEventListener("click", () => {
-    window.setTimeout(resetTransactionForm);
-  });
-
-  $("#transactionsTbody").addEventListener("click", async (event) => {
-    const button = event.target.closest("button[data-action]");
-    if (!button) return;
-
-    const row = button.closest("tr");
-    const id = row?.dataset.id;
-    const action = button.dataset.action;
-    const transaction = state.transactions.find((item) => Number(getEntityId(item)) === Number(id));
-
-    if (!id || !transaction) return;
-
-    if (action === "edit") {
-      fillTransactionForm(transaction);
-      window.scrollTo({ top: $("#transactionForm").offsetTop - 40, behavior: "smooth" });
-      return;
-    }
-
-    if (action === "delete") {
-      const confirmed = await confirmAction({
-        title: "Удалить операцию?",
-        text: `Операция #${id} будет удалена и не должна участвовать в статистике.`,
-      });
-
-      if (!confirmed) return;
-
-      runSafely(async () => {
-        await transactionsApi.delete(id);
-        await Promise.allSettled([
-          loadTransactions(),
-          loadStats(getFormData($("#statsFilterForm"))),
-        ]);
-      }, "Операция удалена");
-    }
-  });
-}
-
-function setupCategories() {
-  $("#categoryForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-
-    runSafely(async () => {
-      const data = getFormData(event.currentTarget);
-      const id = data.id;
-      const categoryName = validateCategoryName(data.category_name);
-
-      if (id) {
-        await categoriesApi.update(id, onlyFilled({
-          title: categoryName,
-        }));
-      } else {
-        await categoriesApi.create({
-          category_name: categoryName,
-          user_id: requireSessionUserId(),
-        });
-      }
-
-      resetCategoryForm();
-      await loadCategories();
-    }, "Категория сохранена");
-  });
-
-  $("#reloadCategoriesBtn").addEventListener("click", () => {
-    runSafely(() => loadCategories(), "Категории обновлены");
-  });
-
-  $("#resetCategoryFormBtn").addEventListener("click", () => {
-    window.setTimeout(resetCategoryForm);
-  });
-
-  $("#categoriesTbody").addEventListener("click", async (event) => {
-    const button = event.target.closest("button[data-action]");
-    if (!button) return;
-
-    const id = button.closest("tr")?.dataset.id;
-    const action = button.dataset.action;
-    const category = state.categories.find((item) => Number(getCategoryId(item)) === Number(id));
-
-    if (!id || !category) return;
-
-    if (action === "edit") {
-      fillCategoryForm(category);
-      window.scrollTo({ top: $("#categoryForm").offsetTop - 40, behavior: "smooth" });
-      return;
-    }
-
-    if (action === "delete") {
-      const confirmed = await confirmAction({
-        title: "Удалить категорию?",
-        text: `Категория «${getCategoryTitle(category) ?? id}» будет удалена. Убедитесь, что backend корректно обрабатывает связанные операции.`,
-      });
-
-      if (!confirmed) return;
-
-      runSafely(async () => {
-        await categoriesApi.delete(id);
-        await loadCategories();
-        await Promise.allSettled([
-          loadTransactions(),
-          loadStats(getFormData($("#statsFilterForm"))),
-        ]);
-      }, "Категория удалена");
-    }
-  });
-}
-
-
-function setupUsers() {
-  $("#userForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-
-    runSafely(async () => {
-      const payload = validateUserPatchPayload(getFormData(event.currentTarget));
-      const updatedUser = await usersApi.update(payload);
-      state.currentUser = updatedUser;
-      renderUsers();
-      fillUserForm(updatedUser);
-    }, "Профиль изменён");
-  });
-
-  $("#resetUserFormBtn").addEventListener("click", () => {
-    window.setTimeout(resetUserForm);
-  });
-
-  $("#editActiveUserBtn")?.addEventListener("click", () => {
-    if (!state.currentUser) {
-      showToast("Профиль ещё не загружен", "warning");
-      return;
-    }
-
-    fillUserForm(state.currentUser);
-    window.scrollTo({ top: $("#userForm").offsetTop - 40, behavior: "smooth" });
-  });
-
-  $("#reloadUsersBtn").addEventListener("click", () => {
-    runSafely(loadCurrentUser, "Профиль обновлён");
-  });
-}
-
-function setDefaultDates() {
-  $("#statsFrom").value = "";
-  $("#statsTo").value = "";
-  $("#filterFrom").value = "";
-  $("#filterTo").value = "";
-  $("#filterLimit").value = DEFAULT_PAGE_SIZE;
-  $("#filterOffset").value = 0;
-
-  const transactionDate = $("#transactionDate");
-  if (transactionDate) {
-    transactionDate.value = nowToLocalDateTimeInputValue();
+  } else {
+    await transactionsApi.create({
+      category_id: categoryId,
+      sum,
+      type,
+      comments,
+      date: toApiDateTime(data.date),
+    });
   }
+}
+
+async function saveCategory(data) {
+  const title = validateCategoryName(data.category_name);
+  if (!data.id) return categoriesApi.create({ category_name: title });
+  await categoriesApi.update(data.id, { title });
+}
+
+const editors = {
+  transaction: {
+    api: transactionsApi,
+    rows: "transactions",
+    fill: fillTransactionForm,
+    reset: resetTransactionForm,
+    save: saveTransaction,
+    label: "операцию",
+  },
+  category: {
+    api: categoriesApi,
+    rows: "categories",
+    fill: fillCategoryForm,
+    reset: resetCategoryForm,
+    save: saveCategory,
+    label: "категорию",
+  },
+  budget: {
+    api: budgetsApi,
+    rows: "budgets",
+    fill: fillBudgetForm,
+    reset: fillBudgetForm,
+    save: saveBudget,
+    label: "бюджет",
+  },
+  user: { fill: fillUserForm, save: (data) => usersApi.update(validateUserPatchPayload(data)) },
+  statsFilter: { save: loadStats, filter: "stats" },
+  transactionFilter: { save: showHistory, filter: "transactions" },
+};
+
+function openEditor(key, item) {
+  const editor = editors[key];
+  const dialog = $("#" + key + "Dialog");
+  const title = $("h2", dialog);
+  title.textContent = item ? title.dataset.edit : title.dataset.new;
+  $(".form-error", dialog).textContent = "";
+  if (editor.filter) {
+    const form = $("form", dialog);
+    form.reset();
+    for (const [name, value] of Object.entries(state.filters[editor.filter]))
+      form.elements.namedItem(name).value = value;
+  } else if (item) editor.fill(item);
+  else editor.reset();
+  if (key === "transaction") {
+    $("#transactionComments").required = !item;
+    $('label[for="transactionComments"]').textContent = item ? "Комментарий" : "Комментарий *";
+  }
+  syncCalendar($("form", dialog));
+  if (!dialog.open) dialog.showModal();
+  else $("input:not([type=hidden]),select", dialog)?.focus();
+}
+
+async function removeItem(editor, item) {
+  const dialog = $("#confirmDialog");
+  $("#confirmTitle").textContent = "Удалить " + editor.label + "?";
+  $("#confirmText").textContent =
+    (editor === editors.budget
+      ? "Бюджет будет удалён"
+      : getCategoryTitle(item) || item.comments || "Запись №" + item.id) + ". Это действие нельзя отменить.";
+  if (editor === editors.category)
+    $("#confirmText").textContent =
+      `Вместе с категорией «${getCategoryTitle(item)}» удалятся все её операции. Это действие нельзя отменить.`;
+  dialog.returnValue = "";
+  dialog.showModal();
+  await new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+  if (dialog.returnValue !== "ok") return;
+  try {
+    setLoading($(".app"), true);
+    await editor.api.delete(item.id);
+    await refresh();
+    showToast("Запись удалена");
+  } catch (error) {
+    setLoading($(".app"), false);
+    showToast(error.message, "error");
+  }
+}
+
+function setupEditor([key, editor]) {
+  const dialog = $("#" + key + "Dialog");
+  const form = $("form", dialog);
+  const submit = $('[type="submit"]', form);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    const message = $(".form-error", dialog);
+    message.textContent = "";
+    try {
+      await editor.save(getFormData(form));
+      dialog.close();
+      if (!editor.filter) {
+        showToast("Изменения сохранены");
+        await refresh();
+      }
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
+  };
+  const reset = $('[type="reset"]', form) || $("#resetStatsFiltersBtn", form);
+  reset.onclick = (event) => {
+    event.preventDefault();
+    if (editor.filter) {
+      form.reset();
+      form.requestSubmit();
+    } else if (key === "user" || key === "budget") dialog.close();
+    else openEditor(key);
+  };
+  if (!editor.rows) return;
+  const container = key === "budget" ? $("#budgetList") : $("#" + editor.rows + "Tbody");
+  container.onclick = (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    const item = state[editor.rows].find((row) => String(row.id) === button.closest("[data-id]").dataset.id);
+    if (!item) return;
+    if (button.dataset.action === "edit") openEditor(key, item);
+    else removeItem(editor, item);
+  };
 }
 
 function setupApp() {
-  setupTheme();
-  setupTabs();
-  setupStats();
-  setupTransactions();
-  setupCategories();
-  setupUsers();
-  setDefaultDates();
-
-  runSafely(reloadMainData, "Данные загружены");
+  mountIcons();
+  setupCalendars();
+  setTheme(state.theme);
+  updateThemeButton();
+  $("#themeToggleBtn").onclick = () => {
+    toggleTheme();
+    updateThemeButton();
+  };
+  for (const button of $$("[data-tab],[data-go]"))
+    button.onclick = () => activateTab(button.dataset.tab || button.dataset.go);
+  activateTab("dashboard");
+  Object.entries(editors).forEach(setupEditor);
+  for (const button of $$("[data-open]")) button.onclick = () => openEditor(button.dataset.open);
+  for (const button of $$("[data-close]")) button.onclick = () => button.closest("dialog").close();
+  $("#editActiveUserBtn").onclick = () => {
+    if (state.currentUser) openEditor("user", state.currentUser);
+  };
+  for (const button of $$('[id^="reload"],#retry')) button.onclick = refresh;
+  $("#logout").onclick = async () => {
+    try {
+      await usersApi.logout();
+      clearCurrentUserId();
+      location.replace("/login");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  };
+  const motion = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
+  for (const card of $$(".stat-card")) {
+    card.onpointermove = (event) => {
+      if (!motion.matches) return;
+      const rect = card.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width - 0.5;
+      const y = (event.clientY - rect.top) / rect.height - 0.5;
+      card.style.transform = `perspective(900px) rotateY(${x * 5}deg) rotateX(${-y * 5}deg) translateY(-2px)`;
+    };
+    card.onpointerleave = () => (card.style.transform = "");
+  }
+  refresh();
 }
-
-document.addEventListener("DOMContentLoaded", setupApp);
+setupApp();
