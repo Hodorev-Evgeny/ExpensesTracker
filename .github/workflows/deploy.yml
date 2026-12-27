@@ -40,6 +40,10 @@ jobs:
     needs: [start]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      id-token: write
     env:
       KEY_SERVER: ${{ secrets.KEY_SERVER }}
       PROJECT_ROOT: ${{ secrets.PROJECT_ROOT }}
@@ -50,6 +54,13 @@ jobs:
       group: expenses-tracker-deploy
       cancel-in-progress: false
     steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+          ping: ${{ secrets.SERVER_HOST }}
       - name: Prepare SSH key
         env:
           SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
@@ -60,9 +71,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v3
       - name: Add server
+        env:
+          SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
         run: |
           mkdir -p ~/.ssh
-          ssh-keyscan -H ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts
+          printf '%s\n' "$SERVER_KNOWN_HOSTS" >> ~/.ssh/known_hosts
       - name: Sync repository
         run: |
           ssh "$KEY_SERVER" "
@@ -74,6 +87,8 @@ jobs:
       - name: Update migrations ConfigMap
         run: |
           ssh "$KEY_SERVER" "
+            export KUBECONFIG=\$HOME/.kube/k3s.yaml &&
+            set -o pipefail &&
             cd $(printf '%q' "$PROJECT_ROOT") &&
             kubectl create configmap tracker-migrations \
               --from-file=migrations/ \
@@ -91,6 +106,7 @@ jobs:
       - name: Deploy to Kubernetes
         run: |
           ssh "$KEY_SERVER" "
+            export KUBECONFIG=\$HOME/.kube/k3s.yaml &&
             cd $(printf '%q' "$PROJECT_ROOT") &&
             werf converge \
               --repo=$WERF_REPO \
@@ -101,6 +117,7 @@ jobs:
       - name: Verify deployment
         run: |
           ssh "$KEY_SERVER" "
+            export KUBECONFIG=\$HOME/.kube/k3s.yaml &&
             kubectl rollout status deployment/expenses-tracker-app \
               -n $KUBE_NAMESPACE --timeout=300s &&
             kubectl get pods,jobs -n $KUBE_NAMESPACE
