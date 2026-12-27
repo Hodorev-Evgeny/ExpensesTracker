@@ -1,0 +1,218 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}-app
+  labels:
+    app: {{ .Chart.Name }}-app
+spec:
+  replicas: {{ .Values.app.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Chart.Name }}-app
+  template:
+    metadata:
+      labels:
+        app: {{ .Chart.Name }}-app
+    spec:
+      imagePullSecrets:
+        - name: registrysecret
+      initContainers:
+        - name: wait-postgres
+          image: postgres:18.3-bookworm
+          envFrom:
+            - configMapRef:
+                name: tracker-config
+          command: ["/bin/sh", "-ec", "until pg_isready -h data-base -p 5432 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"; do sleep 3; done"]
+        - name: wait-redis
+          image: redis:8.2.6-bookworm
+          env:
+            - name: REDISCLI_AUTH
+              valueFrom:
+                configMapKeyRef:
+                  name: tracker-config
+                  key: REDIS_PASSWORD
+          command: ["/bin/sh", "-ec", "until redis-cli -h redis-db ping | grep -qx PONG; do sleep 3; done"]
+      containers:
+        - name: app
+          image: {{ .Values.werf.image.app | quote }}
+          ports:
+            - containerPort: {{ .Values.app.containerPort }}
+          envFrom:
+            - configMapRef:
+                name: tracker-config
+          env:
+            - name: POSTGRES_HOST
+              value: data-base
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: REDIS_ADDR
+              value: redis-db:6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: data-base
+spec:
+  clusterIP: None
+  selector:
+    app: {{ .Chart.Name }}-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Chart.Name }}-postgres
+spec:
+  serviceName: data-base
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ .Chart.Name }}-postgres
+  template:
+    metadata:
+      labels:
+        app: {{ .Chart.Name }}-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18.3-bookworm
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: tracker-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                configMapKeyRef:
+                  name: tracker-config
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: tracker-config
+                  key: POSTGRES_DB
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-ec", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 5
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-db
+spec:
+  clusterIP: None
+  selector:
+    app: {{ .Chart.Name }}-redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Chart.Name }}-redis
+spec:
+  serviceName: redis-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ .Chart.Name }}-redis
+  template:
+    metadata:
+      labels:
+        app: {{ .Chart.Name }}-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:8.2.6-bookworm
+          args: ["redis-server", "--appendonly", "yes", "--requirepass", "$(REDIS_PASSWORD)"]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                configMapKeyRef:
+                  name: tracker-config
+                  key: REDIS_PASSWORD
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-ec", "REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping | grep -qx PONG"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: redisdata
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: redisdata
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Chart.Name }}-migrate-{{ .Release.Revision }}
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+
+      initContainers:
+        - name: wait-postgres
+          image: postgres:18.3-bookworm
+          envFrom:
+            - configMapRef:
+                name: tracker-config
+          command:
+            - /bin/sh
+            - -c
+            - |
+              until pg_isready -h data-base -p 5432; do
+                sleep 3
+              done
+
+      containers:
+        - name: migrate
+          image: migrate/migrate:v4.19.1
+          envFrom:
+            - configMapRef:
+                name: tracker-config
+          args:
+            - "-path"
+            - "/migrations"
+            - "-database"
+            - "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@data-base:5432/$(POSTGRES_DB)?sslmode=disable"
+            - "up"
+          volumeMounts:
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
+
+      volumes:
+        - name: migrations
+          configMap:
+            name: tracker-migrations

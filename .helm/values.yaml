@@ -1,0 +1,8 @@
+app:
+  replicas: 3
+  containerPort: 8080
+  servicePort: 80
+  domain: "expenses-tracker"
+
+nginx:
+  targetPort: 80
